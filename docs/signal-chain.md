@@ -3,7 +3,8 @@
 Upgrades the baseline diagram (`docs/diagrams/current-signal-chain.svg`) into a **dual-bus studio rig** (`docs/diagrams/universal-signal-chain.svg`):
 1. **Global Stereo Looper (`SUB → BOSS RC-500 → Ch 9/10`)** — any instrument can jump in or out of the looper with its `SUB` button.
 2. **Global External Pedal FX Chain (`AUX 1 [POST FADER] → Pedals → Ch 6`)** — replacing the unused Line 6 POD on **Ch 6** turns your extra pedals into a studio-wide FX send for **every instrument, vocal, synth, drum machine, or even the RC-500 loop itself**, while leaving **`AUX 2 / FX` untouched so the Model 12's internal Reverb/Delay still works!**
-3. **All Dynamic Mics (`Shure SM58 / SM57`)** — **`PHANTOM +48V` stays permanently OFF** across the entire studio.
+3. **All Dynamic Studio Mics (`Shure SM58 / SM57`)** — **`PHANTOM +48V` stays permanently OFF** across the entire studio.
+4. **3-Mic Studio Layout (Isolated Command Mic)** — Two dynamic Shure mics feed **TASCAM Model 12** (`Ch 1` SM58, `Ch 2` SM57) for music & beatbox/doumbek tracking, while a **3rd dedicated voice-command mic** plugs directly into the **M1 Mac Mini** via an isolated 1-channel USB interface (e.g., Focusrite Scarlett Solo / Shure MVX2U / Vocaster) or USB mic — **never routed into Model 12 or studio monitors** — enabling **Always-Live Hands-Free Voice Control** (`autoGainControl: false` + close-talk RMS gate + `"studio, ..."` wake word) alongside Push-to-Talk.
 
 ---
 
@@ -13,8 +14,9 @@ Upgrades the baseline diagram (`docs/diagrams/current-signal-chain.svg`) into a 
 
 | Model 12 Ch | Source | Input | `INST` | `+48V` | `MODE` | `MAIN` | `SUB` (to RC-500) | `AUX 1` (to Global Pedals) |
 |---|---|---|---|---|---|---|---|---|
-| **Ch 1** | **Shure SM58** (Vocals / Voice Commands / Beatbox) | XLR | OFF | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
+| **Ch 1** | **Shure SM58** (Vocals / Beatbox) | XLR | OFF | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
 | **Ch 2** | **Electric Guitar** (core drive/wah board *or* **SM57** on guitar amp / doumbek) | 1/4" or XLR | ON only if direct passive gtr | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
+| **Mac Mini USB** | **3rd Dedicated Command Mic** (isolated USB mic / 1-ch USB interface — *never through Model 12!*) | Direct USB to Mac Mini | N/A | **OFF** | Browser/Bridge `PTT` & `Hands-Free` | **NEVER monitor** | N/A | N/A |
 | **Ch 3** | **Electric Bass** | 1/4" TS | ON (passive) | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
 | **Ch 4** | **Korg minilogue** (mono) | 1/4" TS | OFF | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
 | **Ch 5** | **Casio ToneBank** (CT-6xx mono) | 1/4" TS | OFF | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |

@@ -1,0 +1,19 @@
+# studio-rig-ai local bridge dependencies (M1 Mac Mini)
+# Core OSC 1.0 codec, intent parser, and WAV drum-to-MIDI use pure Python stdlib.
+
+# Preferred local Speech-to-Text on Apple Silicon (Metal GPU)
+mlx-whisper>=0.4.0
+
+# Optional alternative STT backends (install only if not using mlx-whisper)
+# faster-whisper>=1.0.0
+# openai-whisper>=20231117
+
+# Optional third-party helpers (not required by default)
+# python-osc>=1.8.3
+# numpy>=1.26.0
+
+# System tool (install via Homebrew for browser audio/webm decoding):
+#   brew install ffmpeg
+
+# Development / testing
+pytest>=8.0.0

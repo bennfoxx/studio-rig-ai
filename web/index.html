@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Studio Rig AI — Manuals, Signal Chain &amp; Web MIDI Console</title>
+  <title>Studio Rig AI — Manuals, Signal Chain, Advisor &amp; Hands-Free Console</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -16,11 +16,12 @@
       </div>
       <div>
         <h1>Studio Rig AI</h1>
-        <p class="subtitle">TASCAM Model 12 · BOSS RC-500 · Global AUX 1 Pedal Bus · Roland FA-08 · Korg minilogue · Casio ToneBank · Shure SM58/57 · Ableton Live</p>
+        <p class="subtitle">TASCAM Model 12 · BOSS RC-500 · Global AUX 1 Pedal Bus · Roland FA-08 · Korg minilogue · Casio ToneBank · 3-Mic Rig · Ableton Live</p>
       </div>
     </div>
     <div class="status-pills">
       <span id="index-status" class="pill">Loading index…</span>
+      <span id="bridge-status" class="pill">Bridge: checking…</span>
       <span id="midi-status" class="pill">Web MIDI: idle</span>
     </div>
   </header>
@@ -29,11 +30,11 @@
     <button class="tab active" data-tab="manuals" role="tab" aria-selected="true">Manuals Search</button>
     <button class="tab" data-tab="signal" role="tab" aria-selected="false">Signal Chain &amp; Troubleshooter</button>
     <button class="tab" data-tab="midi" role="tab" aria-selected="false">Web MIDI Console</button>
-    <button class="tab" data-tab="voice" role="tab" aria-selected="false">Voice Command Lab</button>
+    <button class="tab" data-tab="voice" role="tab" aria-selected="false">Hands-Free &amp; PTT</button>
   </nav>
 
   <main>
-    <!-- MANUALS SEARCH -->
+    <!-- MANUALS SEARCH + TECHNICAL REFERENCE ADVISOR -->
     <section id="tab-manuals" class="panel active" role="tabpanel">
       <div class="search-bar">
         <input
@@ -61,6 +62,55 @@
         <button class="chip subtle" data-q="442">Casio tuning</button>
       </div>
 
+      <!-- Technical Reference & Signal-Chain Advisor (OpenClaw · Gemini Helium) -->
+      <section class="card advisor-card" aria-label="Technical Reference and Signal-Chain Advisor">
+        <div class="card-head">
+          <div>
+            <h2>Technical Reference &amp; Signal-Chain Advisor</h2>
+            <p class="hint tight">Grounded against all 929 indexed manual chunks; respects the active gear filter above.</p>
+          </div>
+          <div class="badge-row">
+            <span id="ask-scope-badge" class="badge">Scope: All Gear</span>
+            <span id="ask-model-badge" class="badge">OpenClaw · Gemini Helium</span>
+            <span id="ask-provider-badge" class="badge subtle hidden"></span>
+          </div>
+        </div>
+
+        <div class="mode-pills" role="group" aria-label="Advisor mode">
+          <button class="chip active ask-mode" data-mode="search" type="button">Search Synthesis</button>
+          <button class="chip ask-mode" data-mode="troubleshoot" type="button">Troubleshoot</button>
+          <button class="chip ask-mode" data-mode="experiment" type="button">Experiment Patch</button>
+          <button class="chip ask-mode" data-mode="feedback" type="button">Audit Setup</button>
+        </div>
+
+        <div class="search-bar">
+          <input
+            id="ask-input"
+            type="text"
+            placeholder="Ask a technical reference question (e.g., How do I print AUX 1 pedals into the RC-500 without a feedback loop?)…"
+            autocomplete="off"
+          />
+          <button id="btn-ask-run" class="btn primary" type="button">Run Reference Query</button>
+        </div>
+
+        <div class="quick-queries">
+          <span class="label">Prompts:</span>
+          <button class="chip subtle ask-ex" data-mode="troubleshoot" data-q="Why do I get feedback or dry doubling on the BOSS RC-500 with Model 12 SUB?">RC-500 feedback / doubling</button>
+          <button class="chip subtle ask-ex" data-mode="experiment" data-q="How can I route Korg minilogue through AUX 1 global pedals and print it to RC-500?">minilogue → AUX 1 → RC-500</button>
+          <button class="chip subtle ask-ex" data-mode="feedback" data-q="Audit our 3-mic Model 12 + isolated command mic setup and +48V safety rules">Audit 3-mic +48V setup</button>
+          <button class="chip subtle ask-ex" data-mode="search" data-q="What are the Roland FA-08 USB Driver GENERIC and MIDI Rx channel settings?">FA-08 USB MIDI settings</button>
+        </div>
+
+        <div id="ask-offline-hint" class="banner warn hidden">
+          Bridge server offline. Start local bridge: <code>python3 -m bridge.server</code>
+        </div>
+        <div id="ask-warnings" class="advisor-warnings hidden"></div>
+        <div id="ask-result" class="advisor-result hidden">
+          <div id="ask-answer" class="advisor-answer"></div>
+          <div id="ask-citations" class="citations-row"></div>
+        </div>
+      </section>
+
       <div id="search-meta" class="meta-line"></div>
       <div id="search-results" class="results-grid"></div>
     </section>
@@ -78,7 +128,8 @@
         <p class="hint">
           <strong>Dual Global Loops:</strong> <code>SUB OUT L/R → BOSS RC-500 → Ch 9/10</code> (global looper) +
           <code>AUX 1 (POST FADER) → Global Pedalboard → Ch 6</code> (replaces unused Line 6 POD while keeping <code>AUX 2/FX</code> free for Model 12's internal Reverb/Delay!).
-          All mics are dynamic <strong>Shure SM58 / SM57</strong>, so <strong><code>PHANTOM +48V</code> stays permanently OFF</strong>.
+          All studio mics are dynamic <strong>Shure SM58 / SM57</strong>, so <strong><code>PHANTOM +48V</code> stays permanently OFF</strong>.
+          A 3rd dedicated voice-command mic connects directly to the M1 Mac Mini via an isolated USB audio input and is never routed through Model 12.
         </p>
       </div>
 
@@ -101,7 +152,7 @@
           </div>
         </div>
         <p id="midi-browser-note" class="hint">
-          Web MIDI requires <strong>Google Chrome, Edge, Brave, or Arc</strong> served over <code>http://localhost</code> (Safari does not support Web MIDI).
+          Web MIDI requires <strong>Google Chrome, Edge, Brave, or Arc</strong> served over <code>http://127.0.0.1:8765</code> or <code>http://localhost</code> (Safari does not support Web MIDI).
         </p>
         <div class="midi-ports-grid">
           <div>
@@ -143,35 +194,124 @@
       </div>
     </section>
 
-    <!-- VOICE COMMAND LAB -->
+    <!-- HANDS-FREE & PTT + DRUM CAPTURE -->
     <section id="tab-voice" class="panel" role="tabpanel">
+      <div class="banner info isolation-banner">
+        <strong>3-Mic Studio Isolation Rule:</strong> Two dynamic mics (<code>Ch 1 SM58</code>, <code>Ch 2 SM57</code>) feed the <strong>TASCAM Model 12</strong> for instruments/vocals (<code>+48V OFF</code>). Your <strong>3rd dedicated command mic</strong> connects directly to the M1 Mac Mini via an isolated USB interface/mic — never routed through Model 12 or speakers (<code>echoCancellation: false</code>, <code>autoGainControl: false</code>, zero monitor loopback).
+      </div>
+
       <div class="card">
         <div class="card-head">
-          <h2>Voice Command Intent Lab (Preview)</h2>
-          <button id="btn-voice-listen" class="btn primary">Hold / Click to Speak</button>
+          <div>
+            <h2>Always-Live Hands-Free &amp; Push-to-Talk Mic</h2>
+            <p class="hint tight">16 kHz mono WAV capture → close-talk RMS gate → local Whisper STT / Web Speech fallback → AbletonOSC + Web MIDI execution.</p>
+          </div>
+          <div class="badge-row">
+            <span id="handsfree-state" class="badge">IDLE</span>
+            <span id="ptt-stt-badge" class="badge">STT: probing…</span>
+          </div>
         </div>
-        <p class="hint">
-          Preview how natural studio commands map deterministically to <strong>AbletonOSC</strong> (UDP <code>11000</code>) and <strong>Web MIDI</strong> actions before wiring the local M1 Whisper bridge.
-        </p>
-        <div class="search-bar">
+
+        <div class="mic-controls-grid">
+          <div class="control-block">
+            <label class="field-label" for="ptt-device-select">Command Mic Input (Isolated 3rd Mic)</label>
+            <div class="btn-row">
+              <select id="ptt-device-select" aria-label="Select command microphone input">
+                <option value="">Default Audio Input</option>
+              </select>
+              <button id="btn-refresh-mics" class="btn ghost" type="button">Refresh Mics</button>
+            </div>
+            <div id="ptt-device-warning" class="banner danger hidden">
+              Warning: Select your isolated 3rd mic / USB interface — never monitor or feed the PTT mic through Model 12.
+            </div>
+          </div>
+
+          <div class="control-block">
+            <div class="meter-head">
+              <span class="field-label">Close-Talk RMS Level &amp; Gate Threshold</span>
+              <span class="mono-readout"><span id="rms-readout">-60.0 dBFS</span> · Gate <strong id="ptt-threshold-val">-26 dBFS</strong></span>
+            </div>
+            <div class="meter-track" aria-label="Microphone RMS dBFS meter">
+              <div id="rms-meter-fill" class="meter-fill"></div>
+              <div id="rms-threshold-marker" class="meter-threshold"></div>
+            </div>
+            <div class="slider-row compact">
+              <label for="ptt-threshold">Gate (dBFS)</label>
+              <input id="ptt-threshold" type="range" min="-50" max="-10" value="-26" step="1" />
+              <span class="slider-val" id="ptt-threshold-num">-26</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="voice-action-bar">
+          <button id="btn-handsfree-toggle" class="btn" type="button">Arm Hands-Free Live Mic</button>
+          <button id="btn-ptt-hold" class="btn primary" type="button">Hold to Talk (PTT)</button>
+          <span class="badge">Wake prefix: "studio"</span>
+          <label class="toggle">
+            <input id="voice-exec-osc" type="checkbox" checked />
+            <span>Execute AbletonOSC</span>
+          </label>
+          <span class="hint tight">Hands-free accepts <code>studio</code> / <code>hey studio</code> / <code>computer</code>; Hold-to-Talk skips wake word.</span>
+        </div>
+
+        <div class="search-bar" style="margin-top: 12px;">
           <input
             id="voice-input"
             type="text"
-            value="Hi, let's start up a project in 130 BPM and prime the instruments to record"
-            placeholder="Type or speak a studio command…"
+            value="Start up a project in 130 BPM and prime the instruments to record"
+            placeholder="Type a studio command or speak via Hands-Free / PTT…"
           />
-          <button id="btn-voice-parse" class="btn">Parse Command</button>
+          <button id="btn-voice-parse" class="btn" type="button">Run Command</button>
         </div>
         <div class="quick-queries">
           <span class="label">Examples:</span>
           <button class="chip subtle voice-ex" data-v="Start up a project in 130 BPM and prime the instruments to record">130 BPM + prime all</button>
-          <button class="chip subtle voice-ex" data-v="Lay down a drum beat on the mic">Lay down a drum beat</button>
+          <button class="chip subtle voice-ex" data-v="Lay down a 2-bar drum beat on mic 2">2-bar doumbek beat</button>
           <button class="chip subtle voice-ex" data-v="Arm guitar and bass and turn on the click">Arm guitar &amp; bass</button>
           <button class="chip subtle voice-ex" data-v="Punch in loop track 1">Punch in loop track 1</button>
           <button class="chip subtle voice-ex" data-v="Undo last loop">Undo loop</button>
-          <button class="chip subtle voice-ex" data-v="Set minilogue cutoff to 105">Minilogue cutoff 105</button>
+          <button class="chip subtle voice-ex" data-v="Set minilogue cutoff to 105">minilogue cutoff 105</button>
         </div>
+
+        <div id="voice-summary-bar" class="meta-line">Ready. Connect Web MIDI in tab 3 if you want hardware MIDI CC/PC output live.</div>
+        <div id="voice-packets" class="packets-grid"></div>
         <pre id="voice-output" class="code-box"></pre>
+      </div>
+
+      <!-- BEATBOX / DOUMBEK -> ABLETON DRUM RACK -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Beatbox / Doumbek → Ableton Drum Rack</h2>
+            <p class="hint tight">Detects low/mid/high percussive transients, classifies Kick (<code>36</code>) / Snare (<code>38</code>) / Closed Hat (<code>42</code>), quantizes to 16ths, and creates an Ableton clip on Track 9.</p>
+          </div>
+          <span id="drum-status-badge" class="badge">Track 9 (idx 8) · Slot 0</span>
+        </div>
+
+        <div class="drum-controls-row">
+          <label class="inline-field">
+            <span>BPM</span>
+            <input id="drum-bpm" type="number" min="40" max="240" value="130" />
+          </label>
+          <label class="inline-field">
+            <span>Bars</span>
+            <input id="drum-bars" type="number" min="1" max="8" value="2" />
+          </label>
+          <label class="inline-field">
+            <span>Track Idx</span>
+            <input id="drum-track" type="number" min="0" max="32" value="8" />
+          </label>
+          <label class="inline-field">
+            <span>Clip Slot</span>
+            <input id="drum-slot" type="number" min="0" max="32" value="0" />
+          </label>
+          <button id="btn-drum-demo" class="btn primary" type="button">Demo Beat → Drum Rack (130 BPM)</button>
+          <button id="btn-drum-record" class="btn" type="button">Record 2 Bars from Mic</button>
+        </div>
+
+        <div id="drum-meta" class="meta-line">Run Demo Beat or Record 2 Bars from Mic to inspect the quantized Drum Rack grid.</div>
+        <div id="drum-grid" class="drum-grid"></div>
+        <pre id="drum-output" class="code-box hidden"></pre>
       </div>
     </section>
   </main>

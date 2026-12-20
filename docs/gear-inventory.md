@@ -11,8 +11,9 @@ Inventory compiled from Adam's studio photos, the signal-chain diagrams (`docs/d
 | **Roland FA-08** | 88-key workstation: 16-track sequencer, drums, SuperNATURAL & PCM presets, sampler pads | `MAIN OUT L/R` → `Ch 7/8` | USB-MIDI (`USB Driver = GENERIC`; Ch 1, 2, 10) | 7 official PDFs downloaded & indexed |
 | **Korg minilogue** (original silver 4-voice) | Polyphonic analog synth, 16-step motion sequencer, delay | Mono 1/4" OUT → `Ch 4` | USB-MIDI (`Ch 3`) | 3 official PDFs + MIDI `.txt` indexed |
 | **Casio ToneBank (465 Sound PCM)** | Vintage late-80s PCM keys & percussion (`CT-650` / `CT-660` / `CT-655` family — exact badge TBD) | Mono 1/4" OUT → `Ch 5` | 5-pin DIN MIDI IN from Model 12 (`Ch 4`) | All 3 sibling PDFs stored (`CT-660` OCR-indexed) |
-| **Shure SM58 & SM57 Dynamic Mics** | All studio mics are passive moving-coil dynamics (`+48V` stays **OFF**!) | **SM58** → `Ch 1` XLR (vocals / voice commands / beatbox); **SM57** → guitar cab / Meinl doumbek | N/A | Official Shure SM58 & SM57 PDFs indexed |
-| **M1 Mac Mini** | Host DAW running Ableton Live, Web MIDI/OSC bridge, local Apple Silicon Whisper | Direct USB-C from Model 12 | Powered USB hub to FA-08, RC-500, minilogue | Ableton + AbletonOSC ref included |
+| **Shure SM58 & SM57 Dynamic Mics (2x on Model 12)** | Studio music mics are passive moving-coil dynamics (`+48V` stays **OFF**!) | **SM58** → `Ch 1` XLR (vocals / beatbox); **SM57** → `Ch 2` (guitar cab / Meinl doumbek) | N/A | Official Shure SM58 & SM57 PDFs indexed |
+| **3rd Dedicated Command Mic (Isolated from Model 12)** | Hands-Free (`"studio, ..."`) + Push-to-Talk voice control with zero speaker/mixer feedback | Direct to **M1 Mac Mini** via small 1-ch USB interface (e.g., Scarlett / Shure MVX2U / Vocaster) or USB mic (**never** patched to Model 12 or monitors!) | Drives `bridge.server` (`autoGainControl: false` + close-talk RMS gate) | Configured in `Hands-Free & PTT` tab |
+| **M1 Mac Mini** | Host DAW running Ableton Live, `bridge.server` (`AbletonOSC` + Web MIDI), local Apple Silicon `mlx-whisper`, OpenClaw Gemini Helium advisor | Direct USB-C from Model 12 + isolated 3rd Command Mic USB input | Powered USB hub to FA-08, RC-500, minilogue | Ableton + AbletonOSC ref included |
 
 ## Additional Instruments, Pedals & Optional Gear
 
