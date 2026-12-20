@@ -1,88 +1,69 @@
-# Universal Signal Chain (Audio + MIDI + USB)
+# Universal Signal Chain (Audio + Dual Global Loops + MIDI)
 
-Builds directly on the baseline diagram (`docs/diagrams/current-signal-chain.svg`) and adds complete MIDI clock/control wiring so the **M1 Mac Mini running Ableton Live** acts as the central clock, recorder, and automation brain while keeping the **TASCAM Model 12 + BOSS RC-500** playable **even with the computer turned off**.
+Upgrades the baseline diagram (`docs/diagrams/current-signal-chain.svg`) into a **dual-bus studio rig** (`docs/diagrams/universal-signal-chain.svg`):
+1. **Global Stereo Looper (`SUB → BOSS RC-500 → Ch 9/10`)** — any instrument can jump in or out of the looper with its `SUB` button.
+2. **Global External Pedal FX Chain (`AUX 1 [POST FADER] → Pedals → Ch 6`)** — replacing the unused Line 6 POD on **Ch 6** turns your extra pedals into a studio-wide FX send for **every instrument, vocal, synth, drum machine, or even the RC-500 loop itself**, while leaving **`AUX 2 / FX` untouched so the Model 12's internal Reverb/Delay still works!**
+3. **All Dynamic Mics (`Shure SM58 / SM57`)** — **`PHANTOM +48V` stays permanently OFF** across the entire studio.
 
-## 1. Audio Signal Flow
+---
 
-```mermaid
-flowchart LR
-    subgraph Sources["Instruments & Mics"]
-        C1["Ch 1: Mic (XLR)"]
-        C2["Ch 2: Guitar Pedalboard"]
-        C3["Ch 3: Bass (INST)"]
-        C4["Ch 4: Korg minilogue (mono)"]
-        C5["Ch 5: Casio ToneBank (mono)"]
-        C6["Ch 6: Line 6 POD (mono)"]
-        C78["Ch 7/8: Roland FA-08 (L/R)"]
-    end
+## 1. Audio Signal Flow & Channel Strip Map
 
-    M12["TASCAM Model 12<br/>MAIN + SUB Buses<br/>24-bit / 48 kHz USB"]
-    RC["BOSS RC-500<br/>Global Stereo Looper"]
-    MAC["M1 Mac Mini<br/>Ableton Live (12-in / 10-out)"]
-    OUT["Monitors & Headphones<br/>(MAIN OUT / PHONES 1–2)"]
+![Universal Signal Chain](diagrams/universal-signal-chain.svg)
 
-    C1 & C2 & C3 & C4 & C5 & C6 & C78 --> M12
-    M12 -->|"SUB OUT L/R"| RC
-    RC -->|"Ch 9/10 (SUB button OFF!)"| M12
-    M12 <-->|"USB-C (12-in / 10-out)"| MAC
-    M12 --> OUT
-```
+| Model 12 Ch | Source | Input | `INST` | `+48V` | `MODE` | `MAIN` | `SUB` (to RC-500) | `AUX 1` (to Global Pedals) |
+|---|---|---|---|---|---|---|---|---|
+| **Ch 1** | **Shure SM58** (Vocals / Voice Commands / Beatbox) | XLR | OFF | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
+| **Ch 2** | **Electric Guitar** (core drive/wah board *or* **SM57** on guitar amp / doumbek) | 1/4" or XLR | ON only if direct passive gtr | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
+| **Ch 3** | **Electric Bass** | 1/4" TS | ON (passive) | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
+| **Ch 4** | **Korg minilogue** (mono) | 1/4" TS | OFF | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
+| **Ch 5** | **Casio ToneBank** (CT-6xx mono) | 1/4" TS | OFF | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
+| **Ch 6** | **Global Pedal FX Return** *(replaces Line 6 POD!)* | 1/4" TS | **OFF** | **OFF** | `LIVE` | **ON** | Optional (prints wet FX to looper!) | **`0` / `-∞` (MANDATORY!)** |
+| **Ch 7/8** | **Roland FA-08 L/R** (Keys, Sequencer, Drums) | Dual 1/4" TS | N/A | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
+| **Ch 9/10** | **BOSS RC-500 Return L/R** | Dual 1/4" TS | N/A | **OFF** | `LIVE` | **ON** | **OFF (MANDATORY!)** | Optional (see Rule #3 below!) |
 
-### Channel Strip Settings Checklist
+### Should You Use the Line 6 POD?
+- **Short answer: Leave it off the mixer (`Ch 6` is 10x more valuable as your Global Pedal FX Return or a dedicated 2nd SM57 mic for the Meinl doumbek / guitar amp).**
+- **The ONLY case where the POD earns a spot:** If you run electric guitar + overdrive/distortion pedals **direct into `Ch 2`** with **no real guitar amp** and **Ableton turned off**, raw drive pedals into flat PA speakers sound fizzy without cabinet simulation. Even then, don't burn a mixer channel — put the POD inline at the very end of `Ch 2`'s guitar chain strictly as a clean amp/cab simulator, or just mic a real guitar amp with an **SM57** / use Ableton's Amp & Cabinet devices.
 
-| Model 12 Ch | Source | `INST` | `+48V` | `MODE` | `MAIN` | `SUB` | Notes |
-|---|---|---|---|---|---|---|---|
-| **Ch 1** | Mic | OFF | Only if condenser | `LIVE` | ON | Toggle per jam | Voice commands can also tap this or a cheap USB desk mic |
-| **Ch 2** | Pedalboard | ON (if direct hi-Z) | OFF | `LIVE` | ON | Toggle per jam | Confirm if pedalboard ends with amp/cab sim (line level → `INST` OFF) |
-| **Ch 3** | Bass | ON (passive) | OFF | `LIVE` | ON | Toggle per jam | Check `GAIN` + green `SIG` LED (avoid red `PK`) |
-| **Ch 4** | Korg minilogue | OFF | OFF | `LIVE` | ON | Toggle per jam | Mono 1/4" TS line |
-| **Ch 5** | Casio ToneBank | OFF | OFF | `LIVE` | ON | Toggle per jam | Check rear tuning knob (default `A4 = 442 Hz`!) |
-| **Ch 6** | Line 6 POD | OFF | OFF | `LIVE` | ON | Toggle per jam | Verify exact POD model |
-| **Ch 7/8** | Roland FA-08 L/R | N/A | OFF | `LIVE` | ON | Toggle per jam | Stereo pair — primary drums + workstation keys |
-| **Ch 9/10** | BOSS RC-500 L/R | N/A | OFF | `LIVE` | **ON** | **OFF (MANDATORY)** | **Loop return — never press `SUB` here!** |
+---
 
-### Anti-Feedback & No-Doubling Rules (`SUB → RC-500 → Ch 9/10`)
+## 2. How to Wire the Global External Pedal FX Chain (`AUX 1 → Pedals → Ch 6`)
 
-1. **Ch 9/10 `SUB` switch = OFF (unpressed)** — prevents infinite RC-500 feedback howl.
-2. **SUB Master strip `MAIN` switch = OFF (unpressed)** — stops the `SUB` bus from doubling directly into `MAIN MIX L/R` alongside `Ch 9/10` (Model 12 manual p. 24).
-3. **Avoid dry doubling:** On the RC-500 (`SETUP → INPUT → INST IN`), `OUT-A&B` passes live dry audio through. Either:
-   - Keep `MAIN` **OFF** on whichever channel you are currently sending to `SUB` (so you hear it once via Ch 9/10), **or**
-   - Test `INST IN = OFF` on the RC-500 if you want dry monitoring on Ch 1–8 and loop-only playback on Ch 9/10.
-4. **USB Send Point:** `MENU → MIXER → MTR/USB SEND POINT` → **`PRE COMP`** (cleanest raw multitracks into Ableton; press `F4` to apply to all channels).
+### Why `AUX 1` Instead of `AUX 2`? (Verified: Model 12 Manual p. 25 & p. 57)
+- Plugging any cable into the rear **`AUX OUTPUT 2`** jack **completely disables the Model 12's internal digital FX processor** (manual p. 25: *"When the AUX OUTPUT AUX 2 jack is in use, the built-in effects cannot be used"*).
+- Using **`AUX OUTPUT 1`** for your external guitar pedals gives you **both** your physical pedal FX bus (`AUX 1` orange knob) **and** the Model 12's onboard Reverb/Chorus/Delay (`AUX 2/FX` knob) simultaneously!
+- **One-time menu setting (manual p. 57):** Open `MENU → MIXER → AUX1 SEND` and change `PRE FADER` → **`POST FADER`** (front-panel `POST` LED lights up). Now when you pull a channel's white fader down, its send to the pedals fades down naturally with it!
 
-## 2. MIDI Star Topology (Clock Master: Ableton Live)
+### Cabling, Levels & "100% Wet" Pedal Tip
+1. **Cable:** Rear `AUX OUTPUT 1` (1/4" TS unbalanced cable — or via a passive Reamp box if vintage fuzz pedals get picky about impedance) → **First Global FX Pedal IN** → ... → **Last Pedal OUT** → Model 12 **`Ch 6` 1/4" LINE IN** (`INST` OFF).
+2. **Gain staging (Line → Pedal level):** Mixer `AUX 1` outputs hotter line-level signal than a guitar pickup. Keep the **`AUX 1` Master knob around 9–10 o'clock** so synths don't clip analog delay/chorus chips, then bring `Ch 6` `GAIN` & fader up smoothly.
+3. **Set global loop pedals as wet as possible:** Because your dry instrument is already heard on its own channel (`Ch 1–5`, `7/8`), set Mix/Blend knobs on global delay/reverb/mod pedals high (75–100% wet) so `Ch 6` acts as a pure wet FX fader!
+4. **Bonus — `INSERT 1` & `INSERT 2` jacks (manual p. 25):** Channels `1` and `2` also have dedicated rear TRS `INSERT` jacks (`Tip = Send, Ring = Return`). Using a cheap TRS-to-dual-TS insert Y-cable lets you patch an "always-on" utility pedal (like the **MXR 6-Band EQ** or a compressor) exclusively onto `Ch 1` or `Ch 2` without touching the global `AUX 1` loop!
 
-Use **USB-MIDI into a powered USB hub on the M1 Mac Mini** for every device that has native USB-MIDI — zero daisy-chain latency, zero adapter mess, and every device shows up independently in **Web MIDI** and **Ableton Live**:
+---
 
-```mermaid
-flowchart TB
-    MAC["M1 Mac Mini<br/>Ableton Live = MASTER CLOCK<br/>(MIDI Sync OUT = ON)"]
-    HUB["Powered USB Hub"]
-    M12["TASCAM Model 12<br/>MCU / DAW Control + 5-pin DIN OUT/IN"]
-    FA["Roland FA-08<br/>USB Driver = GENERIC<br/>Sync = SLAVE (USB)<br/>Parts: Ch 1, 2, 10 (Drums)"]
-    RC["BOSS RC-500<br/>Sync = USB, Clock Out = OFF<br/>RX CTL CH = 14<br/>RX NOTE CH = 10"]
-    KL["Korg minilogue<br/>Clock = Auto (USB)<br/>MIDI Ch = 3"]
-    CS["Casio ToneBank<br/>5-pin DIN (via Model 12 MIDI OUT<br/>or USB-MIDI DIN cable)<br/>MIDI Ch = 4"]
+## 3. The 4 Anti-Feedback Rules (Looper + Global Pedals Together)
 
-    MAC <--> HUB
-    HUB <-->|"USB"| M12
-    HUB <-->|"USB"| FA
-    HUB <-->|"USB"| RC
-    HUB <-->|"USB"| KL
-    M12 -.->|"5-pin DIN MIDI OUT"| CS
-```
+1. **Looper Rule (`Ch 9/10`):** **`Ch 9/10 SUB` switch = OFF (unpressed)**, and **`SUB Master MAIN` switch = OFF**.
+2. **Pedal Bus Rule (`Ch 6`):** **`Ch 6 AUX 1` knob = `0` (fully counter-clockwise)**. *(Advanced dub trick: cracking `Ch 6 AUX 1` open 5–10% feeds a delay pedal back into itself for controlled dub echoes — keep a hand on the `Ch 6` `MUTE` button!)*
+3. **Cross-Bus Figure-8 Rule (`Ch 9/10 AUX 1` vs `Ch 6 SUB`):**
+   - **Mode A — Record wet pedals INTO the RC-500 looper:** Press **`Ch 6 SUB = ON`**, and keep **`Ch 9/10 AUX 1 = 0`**.
+   - **Mode B — Run an existing RC-500 loop THROUGH the live pedals:** Keep **`Ch 6 SUB = OFF`**, and turn **`Ch 9/10 AUX 1` UP**.
+   - **NEVER turn up `Ch 9/10 AUX 1` while `Ch 6 SUB` is ON** — that creates a figure-8 loop (`RC-500 → Ch 9/10 → AUX 1 → Pedals → Ch 6 → SUB → RC-500`)!
+4. **No Dry Doubling on RC-500:** Either unpress `MAIN` on channels currently routed to `SUB`, or test `SETUP → INPUT → INST IN = OFF` on the RC-500 for loop-only return on `Ch 9/10`.
 
-### Universal MIDI Channel Plan (Zero Collisions)
+---
 
-| MIDI Ch | Device | Role | Clock Setting |
+## 4. MIDI Star Topology (Clock Master: Ableton Live on M1 Mac Mini)
+
+Connect USB-MIDI gear into a powered USB hub on the M1 Mac Mini *(note: TASCAM recommends plugging the Model 12's own USB-C audio cable **directly** into a Mac Mini port rather than through a hub — manual p. 25!)*:
+
+| MIDI Ch | Device | Connection | Clock & Key Settings |
 |---:|---|---|---|
-| **Ch 1** | Roland FA-08 (Part 1) | Main piano / EP / keys | `Sync Mode = SLAVE`, `Clock Source = USB`, `Sync Output = OFF` |
-| **Ch 2** | Roland FA-08 (Part 2) | Layered synth / pad / strings | Same Studio Set |
-| **Ch 3** | Korg minilogue | Analog poly synth + CC automation | `Clock Source = Auto (USB)`, `Tx/Rx MIDI = ON` |
-| **Ch 4** | Casio ToneBank | Vintage PCM keys / lo-fi textures | `Chord/MIDI = MIDI` (set via pads 1–4) |
-| **Ch 10** | Roland FA-08 (Part 10) *or* RC-500 Rhythm | Drums (keep one muted/unassigned if both active!) | Sync'd to Ableton |
-| **Ch 14** | BOSS RC-500 (`RX CTL CH`) | Looper CC control (`ASSIGN 1–8`) & Memory PC | `SYNC CLOCK = USB`, `CLOCK OUT = OFF`, `OMNI = OFF` |
-| **Ch 15–16** | Reserved (e.g., Line 6 POD / future pedals) | Program changes / tap tempo / FX | — |
-| **MCU** | TASCAM Model 12 DAW Control | Faders, Mute, Solo, Rec Arm, Transport | Not a musical note channel |
-
-> **Important FA-08 Tip:** Inside your template **Studio Set** (`USER 001`), turn **`MIDI Rx = OFF`** on Parts **3, 4, and 14** so notes/CCs meant for the minilogue, Casio, or RC-500 never trigger the FA-08.
+| **Ch 1, 2** | **Roland FA-08** (Parts 1–2) | USB-MIDI (`USB Driver = GENERIC`) | `Sync Mode = SLAVE`, `Clock Source = USB`, `Sync Output = OFF`; turn `MIDI Rx = OFF` on Parts `3, 4, 14` |
+| **Ch 3** | **Korg minilogue** | USB-MIDI | `Clock Source = Auto (USB)`, `Enable Tx/Rx MIDI = ON` |
+| **Ch 4** | **Casio ToneBank** (CT-6xx) | 5-pin DIN from Model 12 `MIDI OUT` | `Chord/MIDI = MIDI` (set basic channel via pads `1–4`); check rear tuning (`A4 = 442 Hz` on CT-660!) |
+| **Ch 10** | **Roland FA-08** (Part 10 Drums) | USB-MIDI | Primary SuperNATURAL / PCM drum engine |
+| **Ch 14** | **BOSS RC-500** (`RX CTL CH`) | USB-MIDI | `SYNC CLOCK = USB`, `CLOCK OUT = OFF`, `OMNI = OFF`, `ASSIGN 1–8` = `CC 80–87` |
+| **MCU** | **TASCAM Model 12** | Direct USB-C to Mac Mini | Mackie Control DAW faders/transport; `MIDI CLOCK/SPP = OFF` |

@@ -16,7 +16,7 @@
       </div>
       <div>
         <h1>Studio Rig AI</h1>
-        <p class="subtitle">TASCAM Model 12 · BOSS RC-500 · Roland FA-08 · Korg minilogue · Casio ToneBank · Ableton Live</p>
+        <p class="subtitle">TASCAM Model 12 · BOSS RC-500 · Global AUX 1 Pedal Bus · Roland FA-08 · Korg minilogue · Casio ToneBank · Shure SM58/57 · Ableton Live</p>
       </div>
     </div>
     <div class="status-pills">
@@ -51,12 +51,13 @@
       <div id="device-filters" class="chip-row" aria-label="Filter by instrument"></div>
       <div class="quick-queries">
         <span class="label">Try:</span>
-        <button class="chip subtle" data-q="SUB">SUB routing</button>
+        <button class="chip subtle" data-q="SUB">SUB looper</button>
+        <button class="chip subtle" data-q="AUX 1">AUX 1 pedal bus</button>
+        <button class="chip subtle" data-q="SM58">SM58 / SM57</button>
         <button class="chip subtle" data-q="SYNC CLOCK">SYNC CLOCK</button>
         <button class="chip subtle" data-q="MTR/USB SEND POINT">USB send point</button>
         <button class="chip subtle" data-q="ASSIGN">RC-500 Assign CC</button>
         <button class="chip subtle" data-q="CUTOFF">minilogue Cutoff</button>
-        <button class="chip subtle" data-q="DAW CONTROL">DAW Control</button>
         <button class="chip subtle" data-q="442">Casio tuning</button>
       </div>
 
@@ -68,15 +69,16 @@
     <section id="tab-signal" class="panel" role="tabpanel">
       <div class="card diagram-card">
         <div class="card-head">
-          <h2>Baseline Audio Signal Chain</h2>
-          <span class="badge warn">Anti-Feedback Rule: Ch 9/10 SUB = OFF · SUB→MAIN = OFF</span>
+          <h2>Dual-Bus Universal Signal Chain (Looper + Global Pedal FX)</h2>
+          <span class="badge warn">Safety: +48V OFF · Ch 9/10 SUB = OFF · Ch 6 AUX 1 = 0</span>
         </div>
         <div class="diagram-wrap">
-          <img src="data/current-signal-chain.svg" alt="TASCAM Model 12 signal chain with BOSS RC-500 looped on SUB to Ch 9/10" />
+          <img src="data/universal-signal-chain.svg" alt="TASCAM Model 12 dual-bus signal chain with BOSS RC-500 on SUB to Ch 9/10 and Global Pedal FX on AUX 1 to Ch 6" />
         </div>
         <p class="hint">
-          USB-MIDI star topology connects <strong>FA-08</strong> (USB Driver = <code>GENERIC</code>), <strong>BOSS RC-500</strong> (<code>RX CTL CH = 14</code>, <code>SYNC CLOCK = USB</code>),
-          <strong>Korg minilogue</strong> (Ch 3), and <strong>Model 12</strong> (MCU + 5-pin DIN OUT → Casio Ch 4) directly into the M1 Mac Mini hub.
+          <strong>Dual Global Loops:</strong> <code>SUB OUT L/R → BOSS RC-500 → Ch 9/10</code> (global looper) +
+          <code>AUX 1 (POST FADER) → Global Pedalboard → Ch 6</code> (replaces unused Line 6 POD while keeping <code>AUX 2/FX</code> free for Model 12's internal Reverb/Delay!).
+          All mics are dynamic <strong>Shure SM58 / SM57</strong>, so <strong><code>PHANTOM +48V</code> stays permanently OFF</strong>.
         </p>
       </div>
 

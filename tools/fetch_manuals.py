@@ -174,6 +174,21 @@ MANUALS: list[dict[str, str]] = [
         "url": "https://archive.org/download/manual_CT655_OM_CASIO_EN/CT655_OM_CASIO_EN_text.pdf",
         "source_page": "https://archive.org/details/manual_CT655_OM_CASIO_EN",
     },
+    # Shure Dynamic Microphones (SM58 & SM57)
+    {
+        "device": "shure-mics",
+        "filename": "shure_sm58_user_guide_en.pdf",
+        "title": "Shure SM58 Dynamic Vocal Microphone User Guide (EN)",
+        "url": "https://pubs.shure.com/view/guide/SM58/en-US.pdf",
+        "source_page": "https://www.shure.com/en-US/products/microphones/sm58",
+    },
+    {
+        "device": "shure-mics",
+        "filename": "shure_sm57_user_guide_en.pdf",
+        "title": "Shure SM57 Dynamic Instrument Microphone User Guide (EN)",
+        "url": "https://pubs.shure.com/view/guide/SM57/en-US.pdf",
+        "source_page": "https://www.shure.com/en-US/products/microphones/sm57",
+    },
 ]
 
 

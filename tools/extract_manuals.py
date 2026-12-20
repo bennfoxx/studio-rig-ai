@@ -20,7 +20,8 @@ DEVICE_LABELS = {
     "boss-rc-500": "BOSS RC-500",
     "roland-fa-08": "Roland FA-08",
     "korg-minilogue": "Korg minilogue",
-    "casio-tonebank": "Casio ToneBank (CT-660 / CT-655)",
+    "casio-tonebank": "Casio ToneBank (CT-6xx)",
+    "shure-mics": "Shure SM58 / SM57",
     "ableton-live": "Ableton Live + AbletonOSC",
 }
 

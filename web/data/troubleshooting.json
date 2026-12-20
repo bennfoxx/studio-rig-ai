@@ -2,17 +2,30 @@
   "scenarios": [
     {
       "id": "rc500-feedback",
-      "title": "Screaming feedback or runaway oscillation when using BOSS RC-500",
+      "title": "Screaming feedback or runaway oscillation on BOSS RC-500 OR Global Pedal FX (Ch 6)",
       "severity": "critical",
-      "symptom": "Loud howl, whine, or building ring the moment Ch 9/10 fader or SUB fader is raised.",
+      "symptom": "Loud howl, whine, or building ring when raising Ch 9/10 (Looper), SUB, Ch 6 (Pedal Return), or AUX 1.",
       "steps": [
-        "Immediately pull down the Ch 9/10 fader and SUB fader.",
-        "Check TASCAM Model 12 Ch 9/10 strip: make sure the SUB button is OFF (unpressed) and MAIN is ON.",
-        "Check Model 12 SUB master strip (next to FX/MAIN faders): make sure its MAIN button (SUB→MAIN) is OFF (unpressed).",
-        "Verify cables: Model 12 SUB OUTPUT L/R → RC-500 INST IN A/B, and RC-500 OUTPUT A/B → Model 12 Ch 9/10 LINE IN.",
-        "Confirm RC-500 PHANTOM power is OFF (SETUP → INPUT → PHANTOM = OFF)."
+        "Immediately pull down Ch 9/10 fader, Ch 6 fader, and SUB fader.",
+        "Looper Rule: On Model 12 Ch 9/10, make sure SUB is OFF (unpressed) and MAIN is ON. Also check SUB master strip MAIN button (SUB→MAIN) is OFF.",
+        "Pedal Loop Rule: On Model 12 Ch 6 (Global Pedal FX Return), turn Ch 6's orange AUX 1 knob all the way DOWN to 0 (-∞).",
+        "Cross-Bus Figure-8 Rule: NEVER turn up Ch 9/10 AUX 1 while Ch 6 SUB is ON! Either record wet pedals into the looper (Ch 6 SUB = ON, Ch 9/10 AUX 1 = 0) OR run an existing loop through live pedals (Ch 6 SUB = OFF, Ch 9/10 AUX 1 > 0).",
+        "Confirm PHANTOM +48V is OFF on both Model 12 and BOSS RC-500 (all mics are dynamic Shure SM58/SM57)."
       ],
-      "ref": "TASCAM Model 12 Owner's Manual p. 24 · BOSS RC-500 Parameter Guide p. 14"
+      "ref": "TASCAM Model 12 Owner's Manual pp. 24–25, 57 · BOSS RC-500 Parameter Guide p. 14"
+    },
+    {
+      "id": "global-pedal-distortion-or-no-internal-fx",
+      "title": "Global FX pedals sound distorted/clipped, OR Model 12 built-in reverb stopped working",
+      "severity": "warning",
+      "symptom": "Guitar pedals fizz/clip when fed synths, or Model 12 internal FX fader produces silence.",
+      "steps": [
+        "Make sure your pedal send cable is plugged into rear AUX OUTPUT 1 — NOT AUX OUTPUT 2! Plugging anything into AUX OUTPUT 2 disables Model 12's internal FX processor (manual p. 25).",
+        "Set MENU → MIXER → AUX1 SEND → POST FADER (front POST LED lit) so channel faders control pedal send naturally.",
+        "Mixer AUX 1 is hot (+4 dBu line level) while guitar pedals expect quieter instrument level: lower the AUX 1 Master knob to ~9–10 o'clock (or insert a passive Reamp box ahead of picky vintage fuzz/drive pedals) and make up clean gain on Ch 6 (`INST` OFF).",
+        "Set delay/reverb/mod pedals in the global Ch 6 loop to 75–100% wet Mix so you don't double the dry signal."
+      ],
+      "ref": "TASCAM Model 12 Owner's Manual pp. 25, 57"
     },
     {
       "id": "rc500-double-dry",
@@ -22,10 +35,23 @@
       "steps": [
         "Why it happens: Ch 1–8 goes straight to MAIN while SUB also feeds RC-500, whose default INST IN = OUT-A&B passes the dry signal back into Ch 9/10 a few milliseconds later.",
         "Fix A (Fastest): When sending a channel to SUB to loop it, temporarily unpress that channel's MAIN switch so you hear it once via Ch 9/10.",
-        "Fix B (Loop-only return): Keep MAIN ON for Ch 1–8 and test setting RC-500 SETUP → INPUT → INST IN = OFF so only recorded loops come back on Ch 9/10 (confirm your firmware keeps recording the input when pass-through is OFF).",
+        "Fix B (Loop-only return): Keep MAIN ON for Ch 1–8 and test setting RC-500 SETUP → INPUT → INST IN = OFF so only recorded loops come back on Ch 9/10.",
         "Fix C (Check DAW monitoring): In Ableton Live, set Input Monitoring = OFF on tracks already monitored live through Model 12 MAIN."
       ],
       "ref": "BOSS RC-500 Parameter Guide p. 14"
+    },
+    {
+      "id": "sm58-sm57-quiet-or-muddy",
+      "title": "Shure SM58 / SM57 mic sounds quiet, muddy, or feeds back in the room",
+      "severity": "info",
+      "symptom": "Spoken voice commands or Meinl doumbek require cranking GAIN, or vocals boom/feed back.",
+      "steps": [
+        "Keep PHANTOM +48V OFF (SM58 & SM57 are passive dynamic mics — phantom power does not make them louder and powers all XLRs 1–10 globally!).",
+        "Dynamic mics naturally sit around 1–3 o'clock on Model 12 GAIN. For quiet spoken commands or hand percussion, enable MENU → MIXER → GAIN BOOST (+6 dB or +12 dB) on that channel.",
+        "Press LOW CUT (100 Hz HPF) ON for Ch 1 vocals/speech (leave LOW CUT OFF on an SM57 miking the Meinl doumbek if you want deep 'doum' bass).",
+        "Cardioid null: point room speakers toward the exact rear (180° back) of the SM58/SM57 for maximum feedback rejection."
+      ],
+      "ref": "Shure SM58/SM57 User Guides · TASCAM Model 12 Manual pp. 22, 56"
     },
     {
       "id": "no-audio-ableton",
@@ -33,13 +59,12 @@
       "severity": "warning",
       "symptom": "TASCAM green SIG LEDs light up and room audio works, but Ableton meters stay flat.",
       "steps": [
+        "Plug Model 12's USB-C cable DIRECTLY into the M1 Mac Mini (not through a USB hub — TASCAM manual p. 25).",
         "On TASCAM Model 12, confirm each active channel's MODE switch is set to LIVE (not PC or MTR).",
         "On macOS (M1 Mac Mini): System Settings → Privacy & Security → Microphone → ensure Ableton Live is toggled ON.",
-        "In Ableton Live → Settings → Audio: Input Device = Model 12, Sample Rate = 48000 Hz.",
-        "Click Input Config inside Ableton Audio Settings and enable mono/stereo inputs 1/2, 3/4, 5/6, 7/8, 9/10, and 11/12.",
-        "Confirm USB cable is plugged into a working USB-C/data port (not charge-only)."
+        "In Ableton Live → Settings → Audio: Input Device = Model 12, Sample Rate = 48000 Hz, and enable inputs 1–12 under Input Config."
       ],
-      "ref": "TASCAM Model 12 Owner's Manual pp. 39, 55"
+      "ref": "TASCAM Model 12 Owner's Manual pp. 25, 39, 55"
     },
     {
       "id": "midi-double-notes",
@@ -47,9 +72,8 @@
       "severity": "info",
       "symptom": "FA-08 or minilogue triggers twice per keypress or gets stuck notes.",
       "steps": [
-        "This is a MIDI loop or Local Control double-trigger.",
-        "If Ableton track Monitor = In or Auto and routes back to the same synth: set Local Switch = OFF on the Roland FA-08 (System → MIDI) or Local Control = OFF on Korg minilogue (Global Edit).",
-        "If you want to play straight into Model 12 analog inputs without software monitoring: leave Local = ON and set Ableton MIDI track Monitor = OFF while recording.",
+        "If Ableton track Monitor = In or Auto and routes back to the same synth: set Local Switch = OFF on Roland FA-08 (System → MIDI) or Local Control = OFF on Korg minilogue (Global Edit).",
+        "If monitoring directly through Model 12 analog inputs: leave Local = ON and set Ableton MIDI track Monitor = OFF while recording.",
         "Ensure RC-500 MIDI THRU = OFF, USB THRU = OFF, and CLOCK OUT = OFF."
       ],
       "ref": "Roland FA-08 Reference Manual p. 88 · BOSS RC-500 Parameter Guide p. 13"
@@ -61,7 +85,7 @@
       "symptom": "Loops or onboard drum sequences slip off the grid after 2–4 bars.",
       "steps": [
         "Make Ableton Live the ONLY clock master: Settings → Link/Tempo/MIDI → enable Sync ONLY on MIDI Output ports (never on MIDI Inputs).",
-        "BOSS RC-500: MENU → SETUP → MIDI → SYNC CLOCK = USB (note: AUTO prefers MIDI DIN over USB!), CLOCK OUT = OFF.",
+        "BOSS RC-500: MENU → SETUP → MIDI → SYNC CLOCK = USB (AUTO prefers MIDI DIN over USB!), CLOCK OUT = OFF.",
         "Roland FA-08: MENU → SYSTEM → MIDI → Sync Mode = SLAVE, Clock Source = USB, Sync Output = OFF.",
         "Korg minilogue: EDIT MODE → GLOBAL EDIT → Clock Source = Auto (USB) or MIDI.",
         "TASCAM Model 12: MENU → MIDI → MIDI CLOCK/SPP = OFF when Ableton is clock master."
@@ -76,7 +100,7 @@
       "steps": [
         "The Casio CT-660 factory tuning center is A4 = 442 Hz (±30 cents), NOT 440 Hz!",
         "Adjust the rear-panel Tuning knob downward slightly while matching a tuner or FA-08 middle A.",
-        "Also let the Korg minilogue warm up for ~10 minutes and run Auto-Tune if its analog oscillators drift flat/sharp."
+        "Also let the Korg minilogue warm up ~10 minutes and trigger Auto-Tune if its analog VCOs drift."
       ],
       "ref": "Casio CT-660 Owner's Manual (Rear Panel / Specs)"
     },
@@ -87,9 +111,8 @@
       "symptom": "Clicking 'Connect Web MIDI' in web/index.html fails or lists no ports.",
       "steps": [
         "Use Google Chrome, Brave, Edge, or Arc — Safari does NOT support the Web MIDI API.",
-        "Open the page via http://localhost (e.g., python3 -m http.server 8000 -d web) or HTTPS; browsers block Web MIDI on some file:// contexts.",
-        "For Roland FA-08 on Apple Silicon M1: set MENU → SYSTEM → USB → USB Driver = GENERIC (class-compliant USB-MIDI, no driver install needed).",
-        "Accept the browser MIDI device permission prompt (including SysEx if prompted)."
+        "Open via http://localhost (e.g., python3 -m http.server 8000 --directory web) rather than file://.",
+        "For Roland FA-08 on Apple Silicon M1: set MENU → SYSTEM → USB → USB Driver = GENERIC."
       ],
       "ref": "docs/architecture.md"
     }

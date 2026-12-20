@@ -41,19 +41,23 @@ Re-download or refresh checksums with `python3 tools/fetch_manuals.py`. Re-index
 
 ## Casio ToneBank (`manuals/pdfs/casio-tonebank/`)
 
-> Confirm exact model badge on the top-right speaker grille (`CT-650`, `CT-660`, or `CT-655`).
+> Exact CT-6xx model badge TBD — all three 465-Sound / PCM ToneBank sibling manuals are stored here.
 
 - **Curated Quick Reference:** [`manuals/searchable/casio-tonebank/quick-reference.md`](searchable/casio-tonebank/quick-reference.md)
 - `casio_ct-660_owners_manual_en.pdf` (5.65 MB, 28 pp, **OCR searchable**) → `casio_ct-660_owners_manual_en.md`
 - `casio_ct-655_owners_manual_en.pdf` (1.20 MB, 17 pp, partial scan) → `casio_ct-655_owners_manual_en.md`
 - `casio_ct-650_owners_manual_en.pdf` (1.79 MB, 56 pp, image scan — no OCR text layer) → `casio_ct-650_owners_manual_en.md`
 
+## Shure Dynamic Microphones — SM58 & SM57 (`manuals/pdfs/shure-mics/`)
+
+- **Curated Quick Reference:** [`manuals/searchable/shure-mics/quick-reference.md`](searchable/shure-mics/quick-reference.md)
+- `shure_sm58_user_guide_en.pdf` (0.46 MB) → `shure_sm58_user_guide_en.md`
+- `shure_sm57_user_guide_en.pdf` (0.52 MB) → `shure_sm57_user_guide_en.md`
+
 ## Ableton Live + AbletonOSC (`manuals/searchable/ableton-live/`)
 
 - **Curated Quick Reference:** [`manuals/searchable/ableton-live/quick-reference.md`](searchable/ableton-live/quick-reference.md)
 
-## Pending Gear Manuals (Confirm Exact Models)
+## Next Batch (Once Pedalboard List Is Collected)
 
-- **Line 6 POD** (seen as `POD` on Ch 6 in baseline SVG) — confirm generation (POD 2.0 / XT / HD / Go / Express).
-- **Guitar Pedalboard** — confirm individual pedal models (silver MXR 6-Band EQ spotted).
-- **Ch 1 Mic** — confirm dynamic vs condenser (for `+48V` phantom power setting).
+- Individual guitar/FX pedals (e.g., MXR 6-Band EQ, modulation/delay/reverb/wah pedals) — add URLs to `tools/extra_manuals.json` and run `python3 tools/fetch_manuals.py && python3 tools/extract_manuals.py`.

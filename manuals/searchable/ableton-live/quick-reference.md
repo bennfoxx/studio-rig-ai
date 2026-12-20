@@ -6,14 +6,14 @@
 - **Sample Rate:** Match Ableton Live to **48,000 Hz** (matches Model 12 native 24-bit/48 kHz interface clock).
 - **Buffer Size:** Start at **128 samples** (~5–7 ms round-trip on M1 Mac Mini) when tracking live; raise to **256–512 samples** during heavy plugin mixing.
 - **Channel Map (Model 12 USB → Ableton Live External In):**
-  - `Ext. In 1`: Ch 1 — Vocal / Instrument Mic
-  - `Ext. In 2`: Ch 2 — Guitar Pedalboard (`INST` / Hi-Z if direct)
-  - `Ext. In 3`: Ch 3 — Bass (`INST` / Hi-Z if passive)
+  - `Ext. In 1`: Ch 1 — Shure SM58 Dynamic Mic (Vocals / Voice Commands / Beatbox; `+48V` OFF)
+  - `Ext. In 2`: Ch 2 — Guitar (front-end pedals w/ `INST` ON, or Shure SM57 on Guitar Amp / Doumbek)
+  - `Ext. In 3`: Ch 3 — Electric Bass (`INST` ON if passive)
   - `Ext. In 4`: Ch 4 — Korg minilogue (mono)
-  - `Ext. In 5`: Ch 5 — Casio ToneBank (mono)
-  - `Ext. In 6`: Ch 6 — Line 6 POD (mono)
+  - `Ext. In 5`: Ch 5 — Casio ToneBank CT-6xx (mono)
+  - `Ext. In 6`: Ch 6 — **Global External Pedal FX Return** (fed by `AUX OUTPUT 1` set to `POST FADER`!)
   - `Ext. In 7/8`: Ch 7/8 Stereo — Roland FA-08 L/R
-  - `Ext. In 9/10`: Ch 9/10 Stereo — BOSS RC-500 Loop Station Return
+  - `Ext. In 9/10`: Ch 9/10 Stereo — BOSS RC-500 Loop Station Return (`SUB` button OFF!)
   - `Ext. In 11/12`: Model 12 MAIN MIX L/R
 
 ## Ableton Live MIDI Sync & Remote Control

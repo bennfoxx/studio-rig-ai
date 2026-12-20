@@ -2,45 +2,40 @@
 
 Verified from `model-12_owners_manual_vh4.md`, `model-12_daw_control_manual_vc.md`, and `model-12_daw_control_correspondence_table.md`.
 
-## Recommended Studio Channel Assignment
+## Recommended Dual-Bus Studio Channel Assignment
 
-| Channel | Source | Input Type | Switches |
+| Channel | Source | Input Type | Key Strip Settings |
 |---|---|---|---|
-| **Ch 1** | Vocal / Instrument Mic | XLR | `+48V` **ONLY** if condenser mic; `INST` OFF; `MODE` = `LIVE` |
-| **Ch 2** | Electric Guitar Pedalboard | 1/4" TS/TRS | `INST` ON if direct hi-Z (OFF if buffered/line-level amp sim); `MODE` = `LIVE` |
-| **Ch 3** | Electric Bass | 1/4" TS | `INST` ON (passive) / check gain (active); `MODE` = `LIVE` |
-| **Ch 4** | Korg minilogue (mono) | 1/4" TS line | `INST` OFF; `MODE` = `LIVE` |
-| **Ch 5** | Casio ToneBank (mono) | 1/4" TS line | `INST` OFF; `MODE` = `LIVE` |
-| **Ch 6** | Line 6 POD (mono) | 1/4" TS line | `INST` OFF; `MODE` = `LIVE` |
-| **Ch 7/8** | Roland FA-08 L/R | Dual 1/4" TS stereo | `MODE` = `LIVE` |
-| **Ch 9/10** | BOSS RC-500 Loop Return | Dual 1/4" TS stereo | `MODE` = `LIVE`; **`SUB` MUST BE OFF**; `MAIN` ON |
-| **USB 11/12** | Ableton Master Stereo Mix | USB Return / MAIN MIX | Internal |
+| **Ch 1** | **Shure SM58** (Vocals / Voice Commands / Beatbox) | XLR | **`+48V` OFF** · `LOW CUT` (100 Hz) ON · `INST` OFF · `MODE` = `LIVE` |
+| **Ch 2** | **Guitar** (front-end pedals *or* **Shure SM57** on Amp / Doumbek) | 1/4" or XLR | `INST` ON only if direct passive guitar · **`+48V` OFF** · `MODE` = `LIVE` |
+| **Ch 3** | **Electric Bass** | 1/4" TS | `INST` ON (passive) · `MODE` = `LIVE` |
+| **Ch 4** | **Korg minilogue** (mono) | 1/4" TS line | `INST` OFF · `MODE` = `LIVE` |
+| **Ch 5** | **Casio ToneBank** (CT-6xx mono) | 1/4" TS line | `INST` OFF · `MODE` = `LIVE` |
+| **Ch 6** | **Global Pedal FX Return** *(from `AUX OUTPUT 1`)* | 1/4" TS line | `INST` OFF · `MODE` = `LIVE` · **`AUX 1` knob = `0` (MANDATORY!)** · `MAIN` ON |
+| **Ch 7/8** | **Roland FA-08 L/R** | Dual 1/4" TS | `MODE` = `LIVE` |
+| **Ch 9/10** | **BOSS RC-500 Loop Return** | Dual 1/4" TS | `MODE` = `LIVE` · **`SUB` MUST BE OFF** · `MAIN` ON |
+| **USB 11/12** | **Ableton Master Stereo Mix** | USB Return / MAIN MIX | Internal |
 
-## Critical `SUB → RC-500 → Ch 9/10` Anti-Feedback Checklist
+> **Global Phantom Rule:** Because all mics are dynamic **Shure SM58 / SM57** and Model 12's `PHANTOM +48V` switch powers **all** rear XLRs (`1–10`) at once (manual p. 22), keep **`PHANTOM +48V` permanently OFF**. Use `MENU → MIXER → GAIN BOOST` (`+6 dB` / `+12 dB`, p. 56) only if quiet spoken commands or hand percussion need extra trim.
 
-1. **Ch 9/10 `SUB` switch:** **OFF (unpressed)** — pressing it sends RC-500 output back into `SUB OUTPUT` → RC-500 input = instant feedback howl.
-2. **SUB Master `MAIN` switch (next to `SUB` fader, manual p. 24):** **OFF (unpressed)** — prevents `SUB` bus from doubling directly into `MAIN MIX L/R` alongside `Ch 9/10`.
-3. **Sending an instrument to the looper:** Push that channel's **`SUB`** switch IN (and keep `MAIN` ON if you want live dry monitoring; keep `RC-500` dry-through off or muted? *Check RC-500 quick reference*). To stop sending that instrument to the looper, unpress its `SUB` switch.
-4. **Recording clean into Ableton:** Open `MENU → MIXER → MTR/USB SEND POINT`:
-   - `PRE COMP` (default): cleanest dry/unprocessed multitracks into Ableton (best for re-mixing later).
-   - `POST COMP`: prints Model 12 one-knob compressor.
-   - `POST EQ`: prints Model 12 3-band EQ + compressor.
-   - Tip: Press **`F4`** inside that screen to change all channels at once.
+## Dual Global Loops: Anti-Feedback & Menu Setup
 
-## USB Audio & MIDI Settings
+1. **Global Looper (`SUB OUTPUT L/R → BOSS RC-500 → Ch 9/10`):**
+   - **`Ch 9/10` `SUB` switch = OFF** (prevents instant RC-500 feedback howl).
+   - **`SUB` Master strip `MAIN` switch = OFF** (p. 24 — prevents dry `SUB` doubling into `MAIN`).
+2. **Global External Pedal FX Bus (`AUX OUTPUT 1 → Pedals → Ch 6`):**
+   - **Use `AUX 1`, NOT `AUX 2`:** Plugging a jack into `AUX OUTPUT 2` **disables the Model 12's internal Reverb/Delay processor** (manual p. 25)! Using `AUX 1` gives you external pedals (`AUX 1` knob) *plus* onboard digital FX (`AUX 2/FX` knob) at the same time.
+   - **Set `AUX 1` to Post-Fader (p. 57):** `MENU → MIXER → AUX1 SEND → POST FADER` (lights front `POST` LED).
+   - **Keep `AUX 1` Master knob modest (~9–10 o'clock)** so `+4 dBu` line output doesn't overload guitar pedals, and keep **`Ch 6` `AUX 1` knob at `0`** (unless deliberately doing subtle dub-delay self-oscillation!).
+3. **Cross-Bus Figure-8 Rule (`Ch 9/10 AUX 1` vs `Ch 6 SUB`):**
+   - To **record wet pedals into the RC-500**, engage **`Ch 6 SUB = ON`** and keep **`Ch 9/10 AUX 1 = 0`**.
+   - To **send an existing RC-500 loop through live pedals**, keep **`Ch 6 SUB = OFF`** and turn **`Ch 9/10 AUX 1` UP**.
+   - **Never activate both at once** (creates a figure-8 feedback loop through both buses!).
+4. **Channel-Only Pedals (`INSERT 1 & 2`, p. 25):** Rear `INSERT 1` and `INSERT 2` jacks (`TRS: Tip = Send, Ring = Return`) let you dedicate an EQ or compressor pedal (e.g., MXR 6-Band EQ) to `Ch 1` or `Ch 2` without using the global FX bus.
+5. **Clean Multitracks to Ableton (p. 55):** `MENU → MIXER → MTR/USB SEND POINT → PRE COMP` (press **`F4`** for all channels).
 
-- **USB Audio:** 12-in / 10-out, **24-bit / 48 kHz** via rear USB-C port (connect to M1 Mac Mini).
-- **5-pin DIN MIDI IN/OUT (Owner's Manual p. 54):**
-  - `MENU → MIDI → MIDI TIME CODE` and `MIDI CLOCK/SPP`: **OFF** when Ableton Live is clock master (or turn ON only if driving external gear directly from Model 12 SD multitrack recorder!).
-- **DAW Control Mode (Mackie Control / MCU) for Ableton Live:**
-  - Verified supported on Ableton Live per `model-12_daw_control_correspondence_table.md`:
-    - Channel faders `1–6`, `7/8`, `9/10`, `FX` fader (master fader), `PAN`, `REC`, `MUTE`, `SOLO`
-    - Transport (`■`, `▶/II`, `●`, `◀◀`, `▶▶`), `MULTI JOG` locate
-    - `F2/F3/F4` buttons on both `TRACK` and `MARKER` screens
-  - Remember: in `PC` return mode (`MODE = PC`), channels play audio coming back from Ableton Live tracks instead of live analog inputs.
+## USB Audio & DAW Control
 
-## Common Troubleshooting
-
-- **No sound in Ableton:** Check `MODE` switch (`LIVE` sends input jacks to Ableton USB), verify `GAIN` knob makes green `SIG` LED blink, verify macOS mic permission is granted to Ableton Live.
-- **Can hear live audio in speakers, no signal in Ableton:** macOS Privacy → Microphone permission blocked, or Ableton Input Config doesn't enable `1–12`.
-- **Feedback / harsh phasy doubling when looping:** Check Ch 9/10 `SUB` button is OFF, `SUB→MAIN` is OFF, and RC-500 `INST IN` dry routing isn't doubling your live channel.
+- **Direct USB-C Connection (p. 25):** Plug Model 12 **directly** into an M1 Mac Mini port (not via a USB hub) for glitch-free 12-in/10-out `24-bit / 48 kHz` audio; put USB-MIDI synths on the hub.
+- **5-pin DIN MIDI (p. 54):** Set `MIDI TIME CODE` and `MIDI CLOCK/SPP` = **`OFF`** when Ableton Live is clock master; connect `MIDI OUT` → Casio ToneBank `MIDI IN`.
+- **DAW Control (`MCU`):** Full Ableton Live fader, pan, rec/mute/solo, transport, jog, and marker/track `F2–F4` support.

@@ -29,7 +29,7 @@
       "url": "https://tascam.com/wp-content/uploads/downloads/products/tascam/model_12/e_model_12_daw_control_correspondence_table.pdf",
       "source_page": "https://tascam.com/us/product/model_12/download",
       "local_path": "manuals/pdfs/tascam-model-12/model-12_daw_control_correspondence_table.pdf",
-      "status": "downloaded",
+      "status": "cached",
       "bytes": 234408,
       "sha256": "ce23fa551a4dc7c59962f21b8d069c1132567b56db64424abe002cd0669ec65c"
     },
@@ -172,7 +172,7 @@
       "url": "https://cdn.korg.com/us/support/download/files/aaf54ac0657b42e2b47be6bd33516bde.pdf",
       "source_page": "https://www.korg.com/us/support/download/product/0/544/",
       "local_path": "manuals/pdfs/korg-minilogue/minilogue_owners_manual_en.pdf",
-      "status": "downloaded",
+      "status": "cached",
       "bytes": 1926030,
       "sha256": "ce208460c7baca8ec1dfd4700a9eb56d6192762753758f63df368be235f6349d"
     },
@@ -183,7 +183,7 @@
       "url": "https://cdn.korg.com/us/support/download/files/3fbac55f263dad15293ede13199e4a06.pdf",
       "source_page": "https://www.korg.com/us/support/download/product/0/544/",
       "local_path": "manuals/pdfs/korg-minilogue/minilogue_quick_start_efgsj.pdf",
-      "status": "downloaded",
+      "status": "cached",
       "bytes": 1337138,
       "sha256": "e60bfdf3a8b2e841ca7c89569829528b48ab76818ee6fcefba21f1535a6464ce"
     },
@@ -194,7 +194,7 @@
       "url": "https://cdn.korg.com/us/support/download/files/fafbcdf057184cbbaaf1a64897748699.pdf",
       "source_page": "https://www.korg.com/us/support/download/product/0/544/",
       "local_path": "manuals/pdfs/korg-minilogue/minilogue_sound_librarian_manual.pdf",
-      "status": "downloaded",
+      "status": "cached",
       "bytes": 1889462,
       "sha256": "5c29a1e4106bb4dfeed905cc58d01ab2c3207920a1eb6290609f7734b1e45e1a"
     },
@@ -205,7 +205,7 @@
       "url": "https://static.wikitide.net/circuitbendingwiki/3/33/Casio_CT-650_Owners_Manual.pdf",
       "source_page": "https://circuitbending.miraheze.org/wiki/File:Casio_CT-650_Owners_Manual.pdf",
       "local_path": "manuals/pdfs/casio-tonebank/casio_ct-650_owners_manual_en.pdf",
-      "status": "downloaded",
+      "status": "cached",
       "bytes": 1873782,
       "sha256": "888cb58ef814c99b5cfc3610ed7881942dea08702ee3e5d0be8ef5d06f8f5bb0"
     },
@@ -230,6 +230,28 @@
       "status": "cached",
       "bytes": 1255170,
       "sha256": "be9a975e5831cf355d24c553f0f176233c2bcad0b259ddb1c64cb7e0fa2869e4"
+    },
+    {
+      "device": "shure-mics",
+      "filename": "shure_sm58_user_guide_en.pdf",
+      "title": "Shure SM58 Dynamic Vocal Microphone User Guide (EN)",
+      "url": "https://pubs.shure.com/view/guide/SM58/en-US.pdf",
+      "source_page": "https://www.shure.com/en-US/products/microphones/sm58",
+      "local_path": "manuals/pdfs/shure-mics/shure_sm58_user_guide_en.pdf",
+      "status": "downloaded",
+      "bytes": 485578,
+      "sha256": "5932523424328412b0b7c0adb28e9cc25d73b9d15c1a3d5db1e59e6a94360344"
+    },
+    {
+      "device": "shure-mics",
+      "filename": "shure_sm57_user_guide_en.pdf",
+      "title": "Shure SM57 Dynamic Instrument Microphone User Guide (EN)",
+      "url": "https://pubs.shure.com/view/guide/SM57/en-US.pdf",
+      "source_page": "https://www.shure.com/en-US/products/microphones/sm57",
+      "local_path": "manuals/pdfs/shure-mics/shure_sm57_user_guide_en.pdf",
+      "status": "downloaded",
+      "bytes": 541685,
+      "sha256": "af4873b2e14e4c1541e077d3269dd4d46f3df074d261222f1f58dda306c36733"
     }
   ]
 }

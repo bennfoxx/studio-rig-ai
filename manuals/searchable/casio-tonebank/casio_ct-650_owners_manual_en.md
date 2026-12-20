@@ -1,4 +1,4 @@
-# Casio ToneBank (CT-660 / CT-655) — Casio Ct-650 Owners Manual En
+# Casio ToneBank (CT-6xx) — Casio Ct-650 Owners Manual En
 
 - **Source PDF:** `manuals/pdfs/casio-tonebank/casio_ct-650_owners_manual_en.pdf`
 - **Pages:** 56

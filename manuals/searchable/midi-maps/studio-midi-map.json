@@ -13,8 +13,8 @@
       "clock_setting": "MIDI Clock/SPP = OFF (when Ableton is master)",
       "controls": [
         { "label": "DAW Control", "detail": "Mackie Control (MCU) — Faders 1–10, FX Master, Mute, Solo, Rec, Pan, Transport, Jog, F2–F4" },
-        { "label": "USB Send Point", "detail": "MENU → MIXER → MTR/USB SEND POINT → PRE COMP (press F4 for all)" },
-        { "label": "Anti-Feedback", "detail": "Ch 9/10 SUB = OFF; SUB Master MAIN = OFF" }
+        { "label": "Global Loops", "detail": "SUB → RC-500 → Ch 9/10 (SUB OFF) · AUX 1 (POST) → Global Pedals → Ch 6 (AUX 1 = 0)" },
+        { "label": "Phantom +48V", "detail": "KEEP OFF globally (all studio mics are dynamic Shure SM58 / SM57)" }
       ]
     },
     {
