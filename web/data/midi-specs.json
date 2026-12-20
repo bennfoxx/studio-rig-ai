@@ -1,0 +1,93 @@
+{
+  "clock_master": "Ableton Live (M1 Mac Mini)",
+  "sample_rate_hz": 48000,
+  "audio_interface": "TASCAM Model 12 (12-in / 10-out USB, 24-bit / 48 kHz)",
+  "devices": [
+    {
+      "id": "tascam-model-12",
+      "name": "TASCAM Model 12",
+      "role": "Mixer, Audio Interface, MCU DAW Controller, 5-pin DIN MIDI Bridge",
+      "audio_channel": "Main Hub (USB 1-12)",
+      "midi_connection": "USB-C (MCU/DAW Control) + 5-pin DIN OUT (to Casio)",
+      "midi_channels": [],
+      "clock_setting": "MIDI Clock/SPP = OFF (when Ableton is master)",
+      "controls": [
+        { "label": "DAW Control", "detail": "Mackie Control (MCU) — Faders 1–10, FX Master, Mute, Solo, Rec, Pan, Transport, Jog, F2–F4" },
+        { "label": "USB Send Point", "detail": "MENU → MIXER → MTR/USB SEND POINT → PRE COMP (press F4 for all)" },
+        { "label": "Anti-Feedback", "detail": "Ch 9/10 SUB = OFF; SUB Master MAIN = OFF" }
+      ]
+    },
+    {
+      "id": "roland-fa-08",
+      "name": "Roland FA-08",
+      "role": "88-key Workstation, Sequencer, Drums, SuperNATURAL Presets",
+      "audio_channel": "Ch 7/8 (Stereo L/R)",
+      "midi_connection": "USB-MIDI (USB Driver = GENERIC, class-compliant on M1)",
+      "midi_channels": [1, 2, 10],
+      "clock_setting": "Sync Mode = SLAVE, Clock Source = USB, Sync Output = OFF",
+      "controls": [
+        { "label": "Part 1 (Ch 1)", "detail": "Primary Piano / EP / Keys" },
+        { "label": "Part 2 (Ch 2)", "detail": "Layer / Pad / Lead" },
+        { "label": "Part 10 (Ch 10)", "detail": "Drum Kit (SuperNATURAL / PCM)" },
+        { "label": "Mute Rx", "detail": "Turn MIDI Rx OFF on Parts 3, 4, and 14 in Studio Set template" },
+        { "label": "Local Switch", "detail": "ON for direct play; OFF if Ableton echoes MIDI back" }
+      ]
+    },
+    {
+      "id": "korg-minilogue",
+      "name": "Korg minilogue (Original 4-Voice)",
+      "role": "Analog Poly Synth + 16-step Motion Sequencer",
+      "audio_channel": "Ch 4 (Mono 1/4\")",
+      "midi_connection": "USB-MIDI to Mac Mini hub",
+      "midi_channels": [3],
+      "clock_setting": "Clock Source = Auto (USB), Enable Tx/Rx MIDI = ON",
+      "quick_ccs": [
+        { "cc": 43, "name": "Filter Cutoff", "default": 90 },
+        { "cc": 44, "name": "Filter Resonance", "default": 20 },
+        { "cc": 45, "name": "Cutoff EG Int", "default": 64 },
+        { "cc": 16, "name": "Amp Attack", "default": 5 },
+        { "cc": 17, "name": "Amp Decay", "default": 64 },
+        { "cc": 18, "name": "Amp Sustain", "default": 90 },
+        { "cc": 19, "name": "Amp Release", "default": 32 },
+        { "cc": 24, "name": "LFO Rate", "default": 40 },
+        { "cc": 26, "name": "LFO Int", "default": 0 },
+        { "cc": 30, "name": "Delay Time", "default": 64 },
+        { "cc": 31, "name": "Delay Feedback", "default": 35 },
+        { "cc": 84, "name": "Filter Pole (0=2P, 127=4P)", "default": 127 }
+      ]
+    },
+    {
+      "id": "boss-rc-500",
+      "name": "BOSS RC-500 Loop Station",
+      "role": "Global 2-Track Stereo Phrase Looper on SUB → Ch 9/10",
+      "audio_channel": "In: SUB OUT L/R · Out: Ch 9/10",
+      "midi_connection": "USB-MIDI (or 3.5 mm TRS Type-A)",
+      "midi_channels": [14],
+      "note_channel": 10,
+      "clock_setting": "SYNC CLOCK = USB, CLOCK OUT = OFF, OMNI = OFF, RX CTL CH = 14",
+      "quick_ccs": [
+        { "cc": 80, "name": "ASSIGN 1 → T1 REC/PLY", "default": 127 },
+        { "cc": 81, "name": "ASSIGN 2 → T2 REC/PLY", "default": 127 },
+        { "cc": 82, "name": "ASSIGN 3 → T1 PLY/STP", "default": 127 },
+        { "cc": 83, "name": "ASSIGN 4 → T2 PLY/STP", "default": 127 },
+        { "cc": 84, "name": "ASSIGN 5 → UNDO/REDO", "default": 127 },
+        { "cc": 85, "name": "ASSIGN 6 → ALL START", "default": 127 },
+        { "cc": 86, "name": "ASSIGN 7 → LOOP FX", "default": 127 },
+        { "cc": 87, "name": "ASSIGN 8 → RHYTHM P/S", "default": 127 }
+      ]
+    },
+    {
+      "id": "casio-tonebank",
+      "name": "Casio ToneBank (CT-650 / CT-660 / CT-655)",
+      "role": "Vintage PCM Keys / Lo-fi Layer & Percussion",
+      "audio_channel": "Ch 5 (Mono 1/4\")",
+      "midi_connection": "5-pin DIN MIDI IN from Model 12 MIDI OUT (or USB-DIN cable)",
+      "midi_channels": [4],
+      "clock_setting": "Flip Chord/MIDI switch to MIDI; set basic channel via pads 1–4",
+      "controls": [
+        { "label": "Tuning Check", "detail": "Rear Tuning knob defaults to A4 = 442 Hz (±30 cents) on CT-660 — verify against A440!" },
+        { "label": "Model Badge", "detail": "Confirm exact CT-6xx number on top-right speaker grille" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Studio Rig AI — Manuals, Signal Chain &amp; Web MIDI Console</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="led-strip" aria-hidden="true">
+        <span class="led green"></span>
+        <span class="led amber"></span>
+        <span class="led red"></span>
+      </div>
+      <div>
+        <h1>Studio Rig AI</h1>
+        <p class="subtitle">TASCAM Model 12 · BOSS RC-500 · Roland FA-08 · Korg minilogue · Casio ToneBank · Ableton Live</p>
+      </div>
+    </div>
+    <div class="status-pills">
+      <span id="index-status" class="pill">Loading index…</span>
+      <span id="midi-status" class="pill">Web MIDI: idle</span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Studio console sections">
+    <button class="tab active" data-tab="manuals" role="tab" aria-selected="true">Manuals Search</button>
+    <button class="tab" data-tab="signal" role="tab" aria-selected="false">Signal Chain &amp; Troubleshooter</button>
+    <button class="tab" data-tab="midi" role="tab" aria-selected="false">Web MIDI Console</button>
+    <button class="tab" data-tab="voice" role="tab" aria-selected="false">Voice Command Lab</button>
+  </nav>
+
+  <main>
+    <!-- MANUALS SEARCH -->
+    <section id="tab-manuals" class="panel active" role="tabpanel">
+      <div class="search-bar">
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Search all manuals (e.g., SUB OUTPUT, SYNC CLOCK, MIDI CC 43, Ableton, A4=442, MTR/USB SEND POINT)…"
+          autocomplete="off"
+        />
+        <label class="toggle">
+          <input id="quick-only" type="checkbox" />
+          <span>Quick Refs only</span>
+        </label>
+      </div>
+
+      <div id="device-filters" class="chip-row" aria-label="Filter by instrument"></div>
+      <div class="quick-queries">
+        <span class="label">Try:</span>
+        <button class="chip subtle" data-q="SUB">SUB routing</button>
+        <button class="chip subtle" data-q="SYNC CLOCK">SYNC CLOCK</button>
+        <button class="chip subtle" data-q="MTR/USB SEND POINT">USB send point</button>
+        <button class="chip subtle" data-q="ASSIGN">RC-500 Assign CC</button>
+        <button class="chip subtle" data-q="CUTOFF">minilogue Cutoff</button>
+        <button class="chip subtle" data-q="DAW CONTROL">DAW Control</button>
+        <button class="chip subtle" data-q="442">Casio tuning</button>
+      </div>
+
+      <div id="search-meta" class="meta-line"></div>
+      <div id="search-results" class="results-grid"></div>
+    </section>
+
+    <!-- SIGNAL CHAIN & TROUBLESHOOTER -->
+    <section id="tab-signal" class="panel" role="tabpanel">
+      <div class="card diagram-card">
+        <div class="card-head">
+          <h2>Baseline Audio Signal Chain</h2>
+          <span class="badge warn">Anti-Feedback Rule: Ch 9/10 SUB = OFF · SUB→MAIN = OFF</span>
+        </div>
+        <div class="diagram-wrap">
+          <img src="data/current-signal-chain.svg" alt="TASCAM Model 12 signal chain with BOSS RC-500 looped on SUB to Ch 9/10" />
+        </div>
+        <p class="hint">
+          USB-MIDI star topology connects <strong>FA-08</strong> (USB Driver = <code>GENERIC</code>), <strong>BOSS RC-500</strong> (<code>RX CTL CH = 14</code>, <code>SYNC CLOCK = USB</code>),
+          <strong>Korg minilogue</strong> (Ch 3), and <strong>Model 12</strong> (MCU + 5-pin DIN OUT → Casio Ch 4) directly into the M1 Mac Mini hub.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>Interactive Troubleshooting Checklists</h2>
+        <div id="troubleshooting-list" class="accordion-list"></div>
+      </div>
+    </section>
+
+    <!-- WEB MIDI CONSOLE -->
+    <section id="tab-midi" class="panel" role="tabpanel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Browser Web MIDI Connection</h2>
+          <div class="btn-row">
+            <button id="btn-midi-connect" class="btn primary">Connect Web MIDI</button>
+            <select id="midi-out-select" aria-label="Select MIDI output port">
+              <option value="">No MIDI Output selected</option>
+            </select>
+          </div>
+        </div>
+        <p id="midi-browser-note" class="hint">
+          Web MIDI requires <strong>Google Chrome, Edge, Brave, or Arc</strong> served over <code>http://localhost</code> (Safari does not support Web MIDI).
+        </p>
+        <div class="midi-ports-grid">
+          <div>
+            <h3>Detected Inputs</h3>
+            <ul id="midi-inputs" class="port-list"><li class="muted">Not connected yet</li></ul>
+          </div>
+          <div>
+            <h3>Detected Outputs</h3>
+            <ul id="midi-outputs" class="port-list"><li class="muted">Not connected yet</li></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <h3>BOSS RC-500 Looper Remote (Ch 14)</h3>
+          <p class="hint">Requires RC-500 <code>ASSIGN 1–8</code> mapped to <code>CC 80–87</code> (see RC-500 Quick Ref).</p>
+          <div id="rc500-pads" class="pad-grid"></div>
+        </div>
+
+        <div class="card">
+          <h3>Korg minilogue Live CC (Ch 3)</h3>
+          <p class="hint">Move sliders to send CC changes directly to the selected MIDI Output.</p>
+          <div id="minilogue-sliders" class="slider-list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Universal Studio MIDI Channel Map</h2>
+        <div id="midi-map-cards" class="map-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Live MIDI Monitor</h3>
+          <button id="btn-clear-log" class="btn ghost">Clear</button>
+        </div>
+        <pre id="midi-log" class="log-box">Waiting for MIDI messages…</pre>
+      </div>
+    </section>
+
+    <!-- VOICE COMMAND LAB -->
+    <section id="tab-voice" class="panel" role="tabpanel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Voice Command Intent Lab (Preview)</h2>
+          <button id="btn-voice-listen" class="btn primary">Hold / Click to Speak</button>
+        </div>
+        <p class="hint">
+          Preview how natural studio commands map deterministically to <strong>AbletonOSC</strong> (UDP <code>11000</code>) and <strong>Web MIDI</strong> actions before wiring the local M1 Whisper bridge.
+        </p>
+        <div class="search-bar">
+          <input
+            id="voice-input"
+            type="text"
+            value="Hi, let's start up a project in 130 BPM and prime the instruments to record"
+            placeholder="Type or speak a studio command…"
+          />
+          <button id="btn-voice-parse" class="btn">Parse Command</button>
+        </div>
+        <div class="quick-queries">
+          <span class="label">Examples:</span>
+          <button class="chip subtle voice-ex" data-v="Start up a project in 130 BPM and prime the instruments to record">130 BPM + prime all</button>
+          <button class="chip subtle voice-ex" data-v="Lay down a drum beat on the mic">Lay down a drum beat</button>
+          <button class="chip subtle voice-ex" data-v="Arm guitar and bass and turn on the click">Arm guitar &amp; bass</button>
+          <button class="chip subtle voice-ex" data-v="Punch in loop track 1">Punch in loop track 1</button>
+          <button class="chip subtle voice-ex" data-v="Undo last loop">Undo loop</button>
+          <button class="chip subtle voice-ex" data-v="Set minilogue cutoff to 105">Minilogue cutoff 105</button>
+        </div>
+        <pre id="voice-output" class="code-box"></pre>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="chunk-dialog" class="modal">
+    <div class="modal-inner">
+      <div class="card-head">
+        <div>
+          <span id="modal-device" class="badge"></span>
+          <h2 id="modal-title"></h2>
+          <p id="modal-meta" class="meta-line"></p>
+        </div>
+        <button id="modal-close" class="btn ghost" aria-label="Close">Close</button>
+      </div>
+      <pre id="modal-body" class="modal-body"></pre>
+    </div>
+  </dialog>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

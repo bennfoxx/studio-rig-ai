@@ -1,0 +1,235 @@
+{
+  "manuals": [
+    {
+      "device": "tascam-model-12",
+      "filename": "model-12_owners_manual_vh4.pdf",
+      "title": "TASCAM Model 12 Owner's Manual (Rev H4)",
+      "url": "https://tascam.com/wp-content/uploads/downloads/products/tascam/model_12/model-12_om_efs_vh4.pdf",
+      "source_page": "https://tascam.com/us/product/model_12/download",
+      "local_path": "manuals/pdfs/tascam-model-12/model-12_owners_manual_vh4.pdf",
+      "status": "cached",
+      "bytes": 11484755,
+      "sha256": "0d47b1a222b2353607a6b73772507d465ced0de4ad33bc3aa4fc82798868a3de"
+    },
+    {
+      "device": "tascam-model-12",
+      "filename": "model-12_daw_control_manual_vc.pdf",
+      "title": "TASCAM Model 12 DAW Control Mode Manual (Rev C)",
+      "url": "https://tascam.com/wp-content/uploads/downloads/products/tascam/model_12/e_model-12_daw_control_om_vc.pdf",
+      "source_page": "https://tascam.com/us/product/model_12/download",
+      "local_path": "manuals/pdfs/tascam-model-12/model-12_daw_control_manual_vc.pdf",
+      "status": "cached",
+      "bytes": 5377685,
+      "sha256": "aebd1350b581e87f49caab0dfcb213e55e5897727fef2ca713bb99c1ebf4c15e"
+    },
+    {
+      "device": "tascam-model-12",
+      "filename": "model-12_daw_control_correspondence_table.pdf",
+      "title": "TASCAM Model 12 DAW Control Correspondence Table",
+      "url": "https://tascam.com/wp-content/uploads/downloads/products/tascam/model_12/e_model_12_daw_control_correspondence_table.pdf",
+      "source_page": "https://tascam.com/us/product/model_12/download",
+      "local_path": "manuals/pdfs/tascam-model-12/model-12_daw_control_correspondence_table.pdf",
+      "status": "downloaded",
+      "bytes": 234408,
+      "sha256": "ce23fa551a4dc7c59962f21b8d069c1132567b56db64424abe002cd0669ec65c"
+    },
+    {
+      "device": "tascam-model-12",
+      "filename": "model-12_block_diagram_settings_panel_v2.pdf",
+      "title": "TASCAM Model 12 Block Diagram (Settings Panel v2)",
+      "url": "https://tascam.com/wp-content/uploads/downloads/products/tascam/model_12/model_12_ins_settingspanel-v2_block-diagram.pdf",
+      "source_page": "https://tascam.com/us/product/model_12/download",
+      "local_path": "manuals/pdfs/tascam-model-12/model-12_block_diagram_settings_panel_v2.pdf",
+      "status": "cached",
+      "bytes": 612400,
+      "sha256": "e7c4b17297bbda70a240772564cb8da0f6256bf908b38d0d1de4a85d037320fc"
+    },
+    {
+      "device": "tascam-model-12",
+      "filename": "model-12_settings_panel_v2_addendum.pdf",
+      "title": "TASCAM Model Series Settings Panel v2 Addendum",
+      "url": "https://tascam.com/wp-content/uploads/downloads/products/tascam/model_12/model-series_add_settingspanel_v2_e_va.pdf",
+      "source_page": "https://tascam.com/us/product/model_12/download",
+      "local_path": "manuals/pdfs/tascam-model-12/model-12_settings_panel_v2_addendum.pdf",
+      "status": "cached",
+      "bytes": 714193,
+      "sha256": "612fe93f0369f1a8c73b74cd6326e2b50462b176dcbb474bc656ad0b1690e6a7"
+    },
+    {
+      "device": "tascam-model-12",
+      "filename": "model-12_spec_sheet_vd.pdf",
+      "title": "TASCAM Model 12 Specifications Sheet (Rev D)",
+      "url": "https://tascam.com/wp-content/uploads/downloads/products/tascam/model_12/model-12_e-spec_om_vd.pdf",
+      "source_page": "https://tascam.com/us/product/model_12/download",
+      "local_path": "manuals/pdfs/tascam-model-12/model-12_spec_sheet_vd.pdf",
+      "status": "cached",
+      "bytes": 591906,
+      "sha256": "956350352ecbd24a8513dbc851de278f43e1117f34eb29dd61d52fd5cbf67db0"
+    },
+    {
+      "device": "boss-rc-500",
+      "filename": "rc-500_owners_manual_en.pdf",
+      "title": "BOSS RC-500 Owner's Manual (EN)",
+      "url": "https://static.roland.com/assets/media/pdf/RC-500_eng02_W.pdf",
+      "source_page": "https://www.boss.info/global/support/by_product/rc-500/owners_manuals/",
+      "local_path": "manuals/pdfs/boss-rc-500/rc-500_owners_manual_en.pdf",
+      "status": "cached",
+      "bytes": 1996174,
+      "sha256": "d80ba3fa35c29826919314cda9183c2cd416358d4a411ea3806dd355c3a6cbdf"
+    },
+    {
+      "device": "boss-rc-500",
+      "filename": "rc-500_parameter_guide_en.pdf",
+      "title": "BOSS RC-500 Parameter Guide (EN)",
+      "url": "https://static.roland.com/assets/media/pdf/RC-500_Parameter_eng01_W.pdf",
+      "source_page": "https://www.boss.info/global/support/by_product/rc-500/owners_manuals/",
+      "local_path": "manuals/pdfs/boss-rc-500/rc-500_parameter_guide_en.pdf",
+      "status": "cached",
+      "bytes": 585917,
+      "sha256": "63c741a337f464650dd25856fd71b495a5dd3a7f7cb46f2a19cbb2b631902818"
+    },
+    {
+      "device": "roland-fa-08",
+      "filename": "fa-08_quick_start_en.pdf",
+      "title": "Roland FA-06/07/08 Quick Start (EN)",
+      "url": "https://static.roland.com/assets/media/pdf/FA-06_07_08_Quick_eng01_W.pdf",
+      "source_page": "https://www.roland.com/global/support/by_product/fa-08/owners_manuals/",
+      "local_path": "manuals/pdfs/roland-fa-08/fa-08_quick_start_en.pdf",
+      "status": "cached",
+      "bytes": 18835113,
+      "sha256": "37ddb8b6b836a0308edc2936c06e1e204a517260a3dc77848a4d17ff4267336d"
+    },
+    {
+      "device": "roland-fa-08",
+      "filename": "fa-08_reference_manual_en.pdf",
+      "title": "Roland FA-06/07/08 Reference Manual (EN)",
+      "url": "https://static.roland.com/assets/media/pdf/FA-06_07_08_Reference_eng01_W.pdf",
+      "source_page": "https://www.roland.com/global/support/by_product/fa-08/owners_manuals/",
+      "local_path": "manuals/pdfs/roland-fa-08/fa-08_reference_manual_en.pdf",
+      "status": "cached",
+      "bytes": 27702552,
+      "sha256": "5cfa4b7534eac2306459ccc740470f882c24628e65c39adab324e8161ecb82da"
+    },
+    {
+      "device": "roland-fa-08",
+      "filename": "fa-08_parameter_guide_en.pdf",
+      "title": "Roland FA-06/07/08 Parameter Guide (EN)",
+      "url": "https://static.roland.com/assets/media/pdf/FA-06_07_08_Parameter_eng01_W.pdf",
+      "source_page": "https://www.roland.com/global/support/by_product/fa-08/owners_manuals/",
+      "local_path": "manuals/pdfs/roland-fa-08/fa-08_parameter_guide_en.pdf",
+      "status": "cached",
+      "bytes": 14613616,
+      "sha256": "5452a68881ce45ebe2d3a2b44abe823fff922f143592ba41bbeb03a2f43835e4"
+    },
+    {
+      "device": "roland-fa-08",
+      "filename": "fa-08_midi_implementation_en.pdf",
+      "title": "Roland FA-06/07/08 MIDI Implementation (EN)",
+      "url": "https://static.roland.com/assets/media/pdf/FA-06_07_08_MIDI_Imple_eng01_W.pdf",
+      "source_page": "https://www.roland.com/global/support/by_product/fa-08/owners_manuals/",
+      "local_path": "manuals/pdfs/roland-fa-08/fa-08_midi_implementation_en.pdf",
+      "status": "cached",
+      "bytes": 146657,
+      "sha256": "590e55b3dfad1634eb2136516fe166c3eeb6a003dfceb4c008c8fb37b8c05007"
+    },
+    {
+      "device": "roland-fa-08",
+      "filename": "fa-08_sound_list.pdf",
+      "title": "Roland FA-06/07/08 Sound List",
+      "url": "https://static.roland.com/assets/media/pdf/FA-06_07_08_SoundList_multi01_W.pdf",
+      "source_page": "https://www.roland.com/global/support/by_product/fa-08/owners_manuals/",
+      "local_path": "manuals/pdfs/roland-fa-08/fa-08_sound_list.pdf",
+      "status": "cached",
+      "bytes": 1222052,
+      "sha256": "8380dda3f6d5a488c2096df17b0eaf6fdb0a7bd720d87664ffed302041d7df71"
+    },
+    {
+      "device": "roland-fa-08",
+      "filename": "fa-08_daw_workflow_guide_en.pdf",
+      "title": "Roland FA-06/07/08 Track-making and DAW Workflow (EN)",
+      "url": "https://static.roland.com/assets/media/pdf/FA-06_07_08_App_Guide_eng01_W.pdf",
+      "source_page": "https://www.roland.com/global/support/by_product/fa-08/owners_manuals/",
+      "local_path": "manuals/pdfs/roland-fa-08/fa-08_daw_workflow_guide_en.pdf",
+      "status": "cached",
+      "bytes": 7337181,
+      "sha256": "114b7263865165be77ee17a6122c4a7b2bb7d32ecf51694779db128609baf80a"
+    },
+    {
+      "device": "roland-fa-08",
+      "filename": "fa-08_ver20_addendum_en.pdf",
+      "title": "Roland FA-06/07/08 Functions Added in Ver. 2.0 (EN)",
+      "url": "https://static.roland.com/assets/media/pdf/FA-06_07_08_ver20_eng01_W.pdf",
+      "source_page": "https://www.roland.com/global/support/by_product/fa-08/owners_manuals/",
+      "local_path": "manuals/pdfs/roland-fa-08/fa-08_ver20_addendum_en.pdf",
+      "status": "cached",
+      "bytes": 892721,
+      "sha256": "24c9316e837122df7bb7611e915c4b06ac4ffeb76e105a37b526a1ab6c91e3dd"
+    },
+    {
+      "device": "korg-minilogue",
+      "filename": "minilogue_owners_manual_en.pdf",
+      "title": "Korg minilogue Owner's Manual (EN)",
+      "url": "https://cdn.korg.com/us/support/download/files/aaf54ac0657b42e2b47be6bd33516bde.pdf",
+      "source_page": "https://www.korg.com/us/support/download/product/0/544/",
+      "local_path": "manuals/pdfs/korg-minilogue/minilogue_owners_manual_en.pdf",
+      "status": "downloaded",
+      "bytes": 1926030,
+      "sha256": "ce208460c7baca8ec1dfd4700a9eb56d6192762753758f63df368be235f6349d"
+    },
+    {
+      "device": "korg-minilogue",
+      "filename": "minilogue_quick_start_efgsj.pdf",
+      "title": "Korg minilogue Quick Start Guide",
+      "url": "https://cdn.korg.com/us/support/download/files/3fbac55f263dad15293ede13199e4a06.pdf",
+      "source_page": "https://www.korg.com/us/support/download/product/0/544/",
+      "local_path": "manuals/pdfs/korg-minilogue/minilogue_quick_start_efgsj.pdf",
+      "status": "downloaded",
+      "bytes": 1337138,
+      "sha256": "e60bfdf3a8b2e841ca7c89569829528b48ab76818ee6fcefba21f1535a6464ce"
+    },
+    {
+      "device": "korg-minilogue",
+      "filename": "minilogue_sound_librarian_manual.pdf",
+      "title": "Korg minilogue Sound Librarian Owner's Manual",
+      "url": "https://cdn.korg.com/us/support/download/files/fafbcdf057184cbbaaf1a64897748699.pdf",
+      "source_page": "https://www.korg.com/us/support/download/product/0/544/",
+      "local_path": "manuals/pdfs/korg-minilogue/minilogue_sound_librarian_manual.pdf",
+      "status": "downloaded",
+      "bytes": 1889462,
+      "sha256": "5c29a1e4106bb4dfeed905cc58d01ab2c3207920a1eb6290609f7734b1e45e1a"
+    },
+    {
+      "device": "casio-tonebank",
+      "filename": "casio_ct-650_owners_manual_en.pdf",
+      "title": "Casio CT-650 Owner's Manual (EN, Circuit Bending Wiki scan)",
+      "url": "https://static.wikitide.net/circuitbendingwiki/3/33/Casio_CT-650_Owners_Manual.pdf",
+      "source_page": "https://circuitbending.miraheze.org/wiki/File:Casio_CT-650_Owners_Manual.pdf",
+      "local_path": "manuals/pdfs/casio-tonebank/casio_ct-650_owners_manual_en.pdf",
+      "status": "downloaded",
+      "bytes": 1873782,
+      "sha256": "888cb58ef814c99b5cfc3610ed7881942dea08702ee3e5d0be8ef5d06f8f5bb0"
+    },
+    {
+      "device": "casio-tonebank",
+      "filename": "casio_ct-660_owners_manual_en.pdf",
+      "title": "Casio CT-660 Owner's Manual (EN, OCR text PDF)",
+      "url": "https://archive.org/download/manual_CT660_OM_CASIO_EN/CT660_OM_CASIO_EN_text.pdf",
+      "source_page": "https://archive.org/details/manual_CT660_OM_CASIO_EN",
+      "local_path": "manuals/pdfs/casio-tonebank/casio_ct-660_owners_manual_en.pdf",
+      "status": "cached",
+      "bytes": 5922245,
+      "sha256": "eaa7931083afbec3f912b5d9dcc4c7033a404a388b35ac1807f736f71d4b99d9"
+    },
+    {
+      "device": "casio-tonebank",
+      "filename": "casio_ct-655_owners_manual_en.pdf",
+      "title": "Casio CT-655 Owner's Manual (EN, OCR text PDF)",
+      "url": "https://archive.org/download/manual_CT655_OM_CASIO_EN/CT655_OM_CASIO_EN_text.pdf",
+      "source_page": "https://archive.org/details/manual_CT655_OM_CASIO_EN",
+      "local_path": "manuals/pdfs/casio-tonebank/casio_ct-655_owners_manual_en.pdf",
+      "status": "cached",
+      "bytes": 1255170,
+      "sha256": "be9a975e5831cf355d24c553f0f176233c2bcad0b259ddb1c64cb7e0fa2869e4"
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "scenarios": [
+    {
+      "id": "rc500-feedback",
+      "title": "Screaming feedback or runaway oscillation when using BOSS RC-500",
+      "severity": "critical",
+      "symptom": "Loud howl, whine, or building ring the moment Ch 9/10 fader or SUB fader is raised.",
+      "steps": [
+        "Immediately pull down the Ch 9/10 fader and SUB fader.",
+        "Check TASCAM Model 12 Ch 9/10 strip: make sure the SUB button is OFF (unpressed) and MAIN is ON.",
+        "Check Model 12 SUB master strip (next to FX/MAIN faders): make sure its MAIN button (SUB→MAIN) is OFF (unpressed).",
+        "Verify cables: Model 12 SUB OUTPUT L/R → RC-500 INST IN A/B, and RC-500 OUTPUT A/B → Model 12 Ch 9/10 LINE IN.",
+        "Confirm RC-500 PHANTOM power is OFF (SETUP → INPUT → PHANTOM = OFF)."
+      ],
+      "ref": "TASCAM Model 12 Owner's Manual p. 24 · BOSS RC-500 Parameter Guide p. 14"
+    },
+    {
+      "id": "rc500-double-dry",
+      "title": "Instrument sounds louder, hollow, or phasey when routed to the looper",
+      "severity": "warning",
+      "symptom": "Comb-filtering / flanged tone when an instrument's SUB button is pressed in.",
+      "steps": [
+        "Why it happens: Ch 1–8 goes straight to MAIN while SUB also feeds RC-500, whose default INST IN = OUT-A&B passes the dry signal back into Ch 9/10 a few milliseconds later.",
+        "Fix A (Fastest): When sending a channel to SUB to loop it, temporarily unpress that channel's MAIN switch so you hear it once via Ch 9/10.",
+        "Fix B (Loop-only return): Keep MAIN ON for Ch 1–8 and test setting RC-500 SETUP → INPUT → INST IN = OFF so only recorded loops come back on Ch 9/10 (confirm your firmware keeps recording the input when pass-through is OFF).",
+        "Fix C (Check DAW monitoring): In Ableton Live, set Input Monitoring = OFF on tracks already monitored live through Model 12 MAIN."
+      ],
+      "ref": "BOSS RC-500 Parameter Guide p. 14"
+    },
+    {
+      "id": "no-audio-ableton",
+      "title": "Can hear instruments in speakers, but Ableton Live shows no input meters",
+      "severity": "warning",
+      "symptom": "TASCAM green SIG LEDs light up and room audio works, but Ableton meters stay flat.",
+      "steps": [
+        "On TASCAM Model 12, confirm each active channel's MODE switch is set to LIVE (not PC or MTR).",
+        "On macOS (M1 Mac Mini): System Settings → Privacy & Security → Microphone → ensure Ableton Live is toggled ON.",
+        "In Ableton Live → Settings → Audio: Input Device = Model 12, Sample Rate = 48000 Hz.",
+        "Click Input Config inside Ableton Audio Settings and enable mono/stereo inputs 1/2, 3/4, 5/6, 7/8, 9/10, and 11/12.",
+        "Confirm USB cable is plugged into a working USB-C/data port (not charge-only)."
+      ],
+      "ref": "TASCAM Model 12 Owner's Manual pp. 39, 55"
+    },
+    {
+      "id": "midi-double-notes",
+      "title": "Synth/keys sound flammed, phasey, or stick when connected to Ableton via MIDI",
+      "severity": "info",
+      "symptom": "FA-08 or minilogue triggers twice per keypress or gets stuck notes.",
+      "steps": [
+        "This is a MIDI loop or Local Control double-trigger.",
+        "If Ableton track Monitor = In or Auto and routes back to the same synth: set Local Switch = OFF on the Roland FA-08 (System → MIDI) or Local Control = OFF on Korg minilogue (Global Edit).",
+        "If you want to play straight into Model 12 analog inputs without software monitoring: leave Local = ON and set Ableton MIDI track Monitor = OFF while recording.",
+        "Ensure RC-500 MIDI THRU = OFF, USB THRU = OFF, and CLOCK OUT = OFF."
+      ],
+      "ref": "Roland FA-08 Reference Manual p. 88 · BOSS RC-500 Parameter Guide p. 13"
+    },
+    {
+      "id": "clock-drift",
+      "title": "FA-08 sequencer, minilogue sequencer, or RC-500 drifts out of tempo with Ableton",
+      "severity": "warning",
+      "symptom": "Loops or onboard drum sequences slip off the grid after 2–4 bars.",
+      "steps": [
+        "Make Ableton Live the ONLY clock master: Settings → Link/Tempo/MIDI → enable Sync ONLY on MIDI Output ports (never on MIDI Inputs).",
+        "BOSS RC-500: MENU → SETUP → MIDI → SYNC CLOCK = USB (note: AUTO prefers MIDI DIN over USB!), CLOCK OUT = OFF.",
+        "Roland FA-08: MENU → SYSTEM → MIDI → Sync Mode = SLAVE, Clock Source = USB, Sync Output = OFF.",
+        "Korg minilogue: EDIT MODE → GLOBAL EDIT → Clock Source = Auto (USB) or MIDI.",
+        "TASCAM Model 12: MENU → MIDI → MIDI CLOCK/SPP = OFF when Ableton is clock master."
+      ],
+      "ref": "All Hardware MIDI Quick References"
+    },
+    {
+      "id": "casio-out-of-tune",
+      "title": "Casio ToneBank sounds slightly sharp next to guitar, FA-08, or minilogue",
+      "severity": "info",
+      "symptom": "Chords clash subtly even when playing the exact same notes.",
+      "steps": [
+        "The Casio CT-660 factory tuning center is A4 = 442 Hz (±30 cents), NOT 440 Hz!",
+        "Adjust the rear-panel Tuning knob downward slightly while matching a tuner or FA-08 middle A.",
+        "Also let the Korg minilogue warm up for ~10 minutes and run Auto-Tune if its analog oscillators drift flat/sharp."
+      ],
+      "ref": "Casio CT-660 Owner's Manual (Rear Panel / Specs)"
+    },
+    {
+      "id": "web-midi-missing",
+      "title": "Browser says Web MIDI is unavailable or shows zero devices",
+      "severity": "info",
+      "symptom": "Clicking 'Connect Web MIDI' in web/index.html fails or lists no ports.",
+      "steps": [
+        "Use Google Chrome, Brave, Edge, or Arc — Safari does NOT support the Web MIDI API.",
+        "Open the page via http://localhost (e.g., python3 -m http.server 8000 -d web) or HTTPS; browsers block Web MIDI on some file:// contexts.",
+        "For Roland FA-08 on Apple Silicon M1: set MENU → SYSTEM → USB → USB Driver = GENERIC (class-compliant USB-MIDI, no driver install needed).",
+        "Accept the browser MIDI device permission prompt (including SysEx if prompted)."
+      ],
+      "ref": "docs/architecture.md"
+    }
+  ]
+}

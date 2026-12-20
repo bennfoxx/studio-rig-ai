@@ -1,0 +1,455 @@
+# TASCAM Model 12 — Model-12 Block Diagram Settings Panel V2
+
+- **Source PDF:** `manuals/pdfs/tascam-model-12/model-12_block_diagram_settings_panel_v2.pdf`
+- **Pages:** 1
+
+---
+
+## Page 1
+
+POST REC
+MAIN BUS DIRECT
+MAIN POST FADER
+SD MAIN REC DATA
+USB MAIN SEND DATA
+OUTPUT
+DELAY
+PFL/AFL
+GLOBAL ( ANY SOLO )
+MTR RETURN 7
+PC RETURN 7
+SLIDE SW
+Low Cut
+Input signal indicator
+Signal (green)
+-50dB
+Clip (red)
+-3dB
+(odd)/Instrument
+(even)
+MIC　INPUT
+Input channel 7/8
+STEREO
+Gain: Mic: 0 ～+50dB
+Inst: 0 ～+50dB
+LINE:-20～+30dB
+LINE INPUT
+COMP
+Comp status
+AUX1
+Send LevelAUX2/FX
+Send Level
+SOLO( PFL/AFL )
+( INPLACE SOLO MODE
+SW OFF Channels are Mute ON)
+MUTE CH FADER PAN SUBMAIN
+Equalizer
+MidLow High
+Gain
+Freq
+INPUT SELECT
+MTR SEND 8
+MTR SEND 7
+7ch
+8ch
+ADC
+ADC
+POST COMP
+POST EQ
+POST COMP
+POST EQ
+MTR RETURN 8
+PC RETURN 8
+SUB R
+SUB L
+SUB OUTPUT
+Lch
+Rch
+MAIN MIX to ASSIGN
+SUB
+OUTPUT
+LEVEL
+Σ
+SUB OUT L
+SUB OUT R
+DAC
+DAC
+AUX1
+MAIN BUS
+AUX2
+SUB BUS
+PHONES 1
+PHONES 2
+( CLICK ASSIGN )
+CLICK OUT
+CLICK
+START/STOP
+CLICK
+( red： the first beat
+green：other beats )
+Tap Tempo
+CLICK OUT
+CLICK OUT
+DAC
+AUX2/FX ( Not inserted )
+MUTE AUX2 LEVELAUX2/
+FX Send
+Σ
+AFL
+AFL
+MUTE AUX1 LEVEL AUX1 OUT
+DAC AUX1
+AUX OUT
+AUX1
+Σ
+AUX2 OUT
+DAC
+FX Bus Return Rch
+MAIN
+FX RETURN
+LEVEL
+FX Bus Return
+MUTE
+FX INTERNAL
+RETURN
+TO AUX1
+FX Return Level
+FX Bus Return Lch
+9/10
+MAIN
+BLUETOOTH
+ASSIGN
+SLIDE SW
+OFFADC
+ADC
+BTL
+BTR9/10
+MAIN
+OFF
+P AIRING
+BLUETOOTH
+PC RETURN 1-2
+MTR RETURN 1-2
+INPUT SELECT
+SLIDE SW
+Low Cut
+Clip (red)
+-3dB
+Input signal indicator
+Signal (green)
+-50dB
+Gain: Mic: 0 ～+50dB
+Inst: 0 ～+50dB
+LINE:-10～+40dB
+Inst Off
+Inst On
+ADC
+LINE/Instrument
+INPUT
+MIC　INPUT
+MONO
+Equalizer
+MidLow High
+Gain
+Freq
+CH FADER
+AUX1 Send Level
+AUX2/FX Send Level
+MUTE SUBMAIN
+Comp status
+COMP
+CH1-10
+POST
+MTR SEND 1-2
+( MTR/USB SEND SEL )
+POST COMP
+POST EQ
+1-2ch
+Input channel 3-6
+48V
+48V Off
+48V On
+Input channel 1-2
+PHONES OUT2PHONES LEVEL
+MAIN MIX
+AUX1/2
+SOURCE SEL2
+MAIN MIX
+AUX1/2
+SOURCE SEL1
+PFL/AFL Lch
+PFL/AFL Rch
+PHONES OUT 2 L/R
+DAC
+DAC
+PFL/AFL MASTER( SOLO )
+Σ
+PHONES LEVEL PHONES OUT1PHONES OUT 1 L/R
+DAC
+DAC
+Lch
+Rch
+MAIN
+OUTPUT
+LEVEL
+DAC
+DAC
+Off
+On
+SD MAIN MIX RETURN
+MAIN Lch
+MAIN Rch
+AUX2
+TASCAM Model 12
+BLOCK DIAGRAM
+USB AUDIO INTERFACE (12 inputs, 10 outputs)
+2026/02/24
+MAIN MIX OUT
+Σ
+( MTR/USB SEND SEL )
+MAIN OUT R
+MAIN OUT L
+PC RETURN 3-6
+MTR RETURN 3-6
+INPUT SELECT
+SLIDE SW
+Low Cut
+Clip (red)
+-3dB
+Input signal indicator
+Signal (green)
+-50dB
+Gain: Mic: 0 ～+50dB
+Inst: 0 ～+50dB
+LINE:-10～+40dB
+Inst Off
+Inst On
+ADC
+LINE/Instrument
+INPUT
+MIC　INPUT
+MONO
+Equalizer
+MidLow High
+Gain
+Freq
+CH FADER SUBMAIN
+AUX1 Send Level
+AUX2/FX Send Level
+MUTE
+Comp status
+COMP
+( MTR/USB SEND SEL )
+POST COMP
+POST EQ
+3-6ch
+MTR RETURN 9
+PC RETURN 9
+SLIDE
+SW
+Low Cut
+Input signal indicator
+Signal (green)
+-50dB
+Clip (red)
+-3dB
+(even)
+MIC　INPUT
+Input channel 9/10
+STEREO
+Gain: Mic: 0 ～+50dB
+Inst: 0 ～+50dB
+LINE:-20～+30dB
+LINE INPUT
+COMP
+Comp status
+MUTE CH FADER
+AUX1
+Send LevelAUX2/FX
+PAN SUB MAIN
+Send Level
+Equalizer
+MidLow High
+Gain
+Freq
+MTR SEND 10
+MTR SEND 9
+9ch
+10ch
+ADC
+ADC
+POST COMP
+POST EQ
+POST COMP
+POST EQ
+MTR RETURN 10
+PC RETURN 10
+MUSIC/TALK
+(TRRS)
+DACMIC OUT
+INPUT L/R
+φ
+φ
+φ
+φ
+φ
+( FX MUTE, PUNCH IN/OUT,
+TRANSPORT PLAY/PAUSE,
+A-B LOOP, SONG SKIP, etc. )
+SD MTR (12 tracks record/playback )
+<10 tracks + main mix>
+DAW CONTROLLER
+SOLO( PFL/AFL )
+SOLO( PFL/AFL )
+SOLO( PFL/AFL )
+( INPLACE SOLO MODE:
+SW OFF Channels are Mute ON)
+( INPLACE SOLO MODE:
+SW OFF Channels are Mute ON)
+( INPLACE SOLO MODE:
+SW OFF Channels are Mute ON)
+Inst Off
+Inst On
+Inst Off
+Inst On
+SD MAIN OUT RETURN
+PRE COMP
+PRE COMP
+PRE COMP
+PRE COMP
+PRE COMP
+PRE COMP
+( MTR/USB SEND SEL )
+φ
+EQ BYP ASS
+EQ IN
+EQ BYPASS
+NARROW
+WIDE
+Q(MID)
+MAIN MIX
+AUX1/2
+EQ ASSIGN
+MIC OUT
+MASTER SECTION EQ
+MidLow High
+Gain
+Freq
+Q
+Low cut Off
+Low cut On
+Low cut Off
+Low cut On
+(USB SEND data)
+(USB SEND data)
+(REC data)
+(USB SEND data)
+(REC data)
+(REC data)
+INPUT
+SELECT
+Low cut Off
+Low cut On
+(USB SEND data)
+(REC data)
+PAN
+PAN
+(odd)/Instrument
+MUTE
+SUB
+AFL
+( OUTPUT DELAY
+0～+2000ms )
+( OUTPUT
+PAD )
+( OUTPUT PAD )MUTE
+MAIN MIX POST FADER
+( PHONES MAIN MIX SEL )
+PRE
+POST
+OUTPUT
+DELAY
+( AUX1 SEND )
+( AUX1 SEND )
+( AUX1
+SEND )
+( AUX1
+SEND )
+Channel Insert
+INPUT
+BOOST
+BOOST
+BOOST
+BOOST
+MTR SEND 3-6
+AUX1 OUT ( ※ )
+These meters are used in
+the meter bridge section of
+the TASCAM ModelMixer
+Settings Panel application
+software.
+( ※ ) :
+( MAIN )
+(CHANNEL INPUT)
+(PC
+RETURN)
+(MTR
+RETURN)
+(LIVE
+INPUT)
+(PC
+RETURN)
+(MTR
+RETURN)
+Low cut Off
+Low cut On
+(PC
+RETURN)
+(MTR
+RETURN)
+(PC
+RETURN)
+(MTR
+RETURN)
+MAIN OUTPUT METERS
+AUX2 OUT ( ※ )
+MAIN OUT ( ※ )
+SUB OUT ( ※ )
+(LIVE
+INPUT)
+(LIVE
+INPUT)
+(LIVE
+INPUT)
+FOOTSWITCH
+MIDI IN
+( MTC, MIDI CLOCK, MIDI message out )MIDI OUT
+( USB conversion )
+USB
+MIDI IN/OUT
+OUTPUT
+DELAY
+MTR SEND 1-10,
+BLUETOOTH L/R
+PC/MTR RETURN 1-10,
+MAIN OUT, SUB OUT,
+MON1/2 OUT,
+PHONES1/2 OUT,
+CLICK OUT
+DIGITAL MIXER
+ADC
+DAC
+CHANNEL
+INPUTS
+MAIN OUTPUTS,
+SUB OUTPUTS,
+AUX1/2 OUTPUTS
+( MAIN )
+(MTR RETURN)
+FX INTERNAL
+SEND
+DIGITAL EFFECT
+(CHANNEL INPUT)
+(CHANNEL INPUT)
+(CHANNEL INPUT)
+(CHANNEL INPUT)

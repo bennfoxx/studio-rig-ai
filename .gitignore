@@ -1,0 +1,41 @@
+# macOS
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node / frontend tooling (if added later)
+node_modules/
+dist/
+
+# Secrets & local configs
+.env
+*.env
+secrets.env
+
+# Raw audio sessions / captures / Ableton temp files
+*.wav
+*.aif
+*.aiff
+*.flac
+*.mp3
+*.als
+Backup/
+Ableton Project Info/
+Samples/
+
+# Local model weights (Whisper / Demucs / etc.)
+models/
+*.bin
+*.gguf
+*.onnx
+*.pt
+
+# Logs
+*.log
