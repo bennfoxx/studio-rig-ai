@@ -405,3 +405,90 @@ def wav_to_drum_notes(
         "osc_messages": osc_messages,
         "error": None,
     }
+
+
+def notes_to_osc_clip(
+    notes: list[dict[str, Any]],
+    bpm: float = 120.0,
+    bars: int = 2,
+    track_idx: int = 8,
+    clip_slot: int = 0,
+) -> dict[str, Any]:
+    """Validate an edited Drum Rack step-grid note list and emit AbletonOSC clip messages."""
+    try:
+        bpm_val = float(bpm)
+        bars_val = int(bars)
+        track_val = int(track_idx)
+        slot_val = int(clip_slot)
+    except (TypeError, ValueError) as exc:
+        return {
+            "ok": False,
+            "bpm": 120.0,
+            "bars": 2,
+            "beats_total": 8.0,
+            "onset_count": 0,
+            "notes": [],
+            "osc_messages": [],
+            "error": f"Invalid numeric clip parameter: {exc}",
+        }
+
+    if bpm_val <= 0 or bars_val < 1:
+        return {
+            "ok": False,
+            "bpm": bpm_val,
+            "bars": bars_val,
+            "beats_total": float(max(0, bars_val) * 4),
+            "onset_count": 0,
+            "notes": [],
+            "osc_messages": [],
+            "error": "bpm must be positive and bars must be >= 1",
+        }
+
+    beats_total = float(bars_val * 4)
+    cleaned: list[dict[str, Any]] = []
+    seen: set[tuple[int, float]] = set()
+    for raw in notes:
+        if not isinstance(raw, dict):
+            continue
+        try:
+            pitch = max(0, min(127, int(raw.get("pitch", DRUM_PITCH_KICK))))
+            start_beat = round(float(raw.get("start_beat", 0.0)), 4)
+            duration = max(0.05, min(beats_total, round(float(raw.get("duration", 0.225)), 4)))
+            velocity = max(1, min(127, int(raw.get("velocity", 104))))
+            mute = 1 if int(raw.get("mute", 0)) else 0
+        except (TypeError, ValueError):
+            continue
+        if start_beat < 0.0 or start_beat >= beats_total:
+            continue
+        key = (pitch, start_beat)
+        if key in seen:
+            continue
+        seen.add(key)
+        cleaned.append(
+            {
+                "pitch": pitch,
+                "drum": _PITCH_TO_NAME.get(pitch, "hit"),
+                "start_beat": start_beat,
+                "duration": duration,
+                "velocity": velocity,
+                "mute": mute,
+            }
+        )
+
+    cleaned.sort(key=lambda n: (n["start_beat"], n["pitch"]))
+    osc_messages = build_ableton_drum_clip_messages(
+        cleaned,
+        bars=bars_val,
+        track_idx=track_val,
+        clip_slot=slot_val,
+    )
+    return {
+        "ok": True,
+        "bpm": bpm_val,
+        "bars": bars_val,
+        "beats_total": beats_total,
+        "onset_count": len(cleaned),
+        "notes": cleaned,
+        "osc_messages": osc_messages,
+        "error": None,
+    }

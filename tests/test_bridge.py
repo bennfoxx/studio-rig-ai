@@ -166,7 +166,7 @@ def test_intent_project_startup_and_prime() -> None:
     osc = [(a["address"], a["args"]) for a in res["osc_actions"]]
     assert ("/live/song/set/tempo", [130.0]) in osc
     assert ("/live/song/set/metronome", [1]) in osc
-    for idx in (0, 1, 2, 3, 4, 6):
+    for idx in (0, 1, 2, 3, 4, 5, 6):
         assert ("/live/track/set/arm", [idx, 1]) in osc
     assert ("/live/track/set/arm", [7, 1]) not in osc
 
@@ -178,30 +178,30 @@ def test_intent_beatbox_drum_pipeline() -> None:
     res = parse_studio_command("lay down a drum beat")
     assert res["matched"] is True
     assert "capture_drum_beat" in res["intents"]
-    assert ("/live/track/set/arm", [0, 1]) in [(a["address"], a["args"]) for a in res["osc_actions"]]
+    assert ("/live/track/set/arm", [5, 1]) in [(a["address"], a["args"]) for a in res["osc_actions"]]
     assert ("/live/song/set/metronome", [1]) in [(a["address"], a["args"]) for a in res["osc_actions"]]
     assert res["pipeline_actions"][0]["action"] == "capture_drum_beat"
     assert res["pipeline_actions"][0]["params"] == {
         "bars": 2,
-        "source_track": 0,
-        "source_channel": 1,
+        "source_track": 5,
+        "source_channel": 6,
         "target_track": 8,
         "clip_slot": 0,
     }
 
     res4 = parse_studio_command("record a 4 bar beatbox")
     assert res4["pipeline_actions"][0]["params"]["bars"] == 4
-    assert res4["pipeline_actions"][0]["params"]["source_track"] == 0
+    assert res4["pipeline_actions"][0]["params"]["source_track"] == 5
     assert "start_recording" not in res4["intents"]
 
     mic2 = parse_studio_command("lay down a drum beat on mic 2")
-    assert mic2["pipeline_actions"][0]["params"]["source_track"] == 1
-    assert mic2["pipeline_actions"][0]["params"]["source_channel"] == 2
-    assert ("/live/track/set/arm", [1, 1]) in [(a["address"], a["args"]) for a in mic2["osc_actions"]]
+    assert mic2["pipeline_actions"][0]["params"]["source_track"] == 6
+    assert mic2["pipeline_actions"][0]["params"]["source_channel"] == 7
+    assert ("/live/track/set/arm", [6, 1]) in [(a["address"], a["args"]) for a in mic2["osc_actions"]]
 
     doumbek = parse_studio_command("convert doumbek to drums")
-    assert doumbek["pipeline_actions"][0]["params"]["source_track"] == 1
-    assert ("/live/track/set/arm", [1, 1]) in [(a["address"], a["args"]) for a in doumbek["osc_actions"]]
+    assert doumbek["pipeline_actions"][0]["params"]["source_track"] == 6
+    assert ("/live/track/set/arm", [6, 1]) in [(a["address"], a["args"]) for a in doumbek["osc_actions"]]
 
 
 def test_intent_wake_word_gating() -> None:
@@ -280,9 +280,9 @@ def test_intent_rc500_minilogue_fa08_and_transport() -> None:
 
     sel = parse_studio_command("arm guitar and mute bass and solo casio")
     sel_osc = [(a["address"], a["args"]) for a in sel["osc_actions"]]
-    assert ("/live/track/set/arm", [1, 1]) in sel_osc
-    assert ("/live/track/set/mute", [2, 1]) in sel_osc
-    assert ("/live/track/set/solo", [4, 1]) in sel_osc
+    assert ("/live/track/set/arm", [3, 1]) in sel_osc
+    assert ("/live/track/set/mute", [4, 1]) in sel_osc
+    assert ("/live/track/set/solo", [1, 1]) in sel_osc
 
     click_off = parse_studio_command("turn off click")
     assert ("/live/song/set/metronome", [0]) in [(a["address"], a["args"]) for a in click_off["osc_actions"]]
@@ -303,6 +303,61 @@ def test_intent_safety_blocks_delete_and_phantom() -> None:
     assert res["midi_actions"] == []
     assert any("phantom" in note.lower() or "48v" in note.lower() for note in res["safety_notes"])
     assert any("delete" in note.lower() or "destructive" in note.lower() for note in res["safety_notes"])
+
+
+def test_intent_new_ableton_session_commands() -> None:
+    setup = parse_studio_command("initialize studio tracks")
+    assert "setup_studio_tracks" in setup["intents"]
+    assert setup["pipeline_actions"][0]["action"] == "setup_studio_tracks"
+
+    scene = parse_studio_command("fire scene 2")
+    assert "fire_scene" in scene["intents"]
+    assert ("/live/scene/fire", [1]) in [(a["address"], a["args"]) for a in scene["osc_actions"]]
+
+    stop_clips = parse_studio_command("stop all clips")
+    assert "stop_all_clips" in stop_clips["intents"]
+    assert "stop_playback" not in stop_clips["intents"]
+    assert ("/live/song/stop_all_clips", []) in [(a["address"], a["args"]) for a in stop_clips["osc_actions"]]
+
+    srec = parse_studio_command("session record")
+    assert "session_record" in srec["intents"]
+    assert "start_recording" not in srec["intents"]
+    assert ("/live/song/trigger_session_record", []) in [(a["address"], a["args"]) for a in srec["osc_actions"]]
+
+    undo_live = parse_studio_command("undo")
+    assert "ableton_undo" in undo_live["intents"]
+    assert ("/live/song/undo", []) in [(a["address"], a["args"]) for a in undo_live["osc_actions"]]
+
+    tap = parse_studio_command("tap tempo")
+    assert "tap_tempo" in tap["intents"]
+    assert ("/live/song/tap_tempo", []) in [(a["address"], a["args"]) for a in tap["osc_actions"]]
+
+    loop_on = parse_studio_command("arrangement loop on")
+    assert "loop_on" in loop_on["intents"]
+    assert ("/live/song/set/loop", [1]) in [(a["address"], a["args"]) for a in loop_on["osc_actions"]]
+
+    mon_off = parse_studio_command("monitor off on vocals")
+    assert "set_monitoring" in mon_off["intents"]
+    assert ("/live/track/set/current_monitoring_state", [5, 2]) in [
+        (a["address"], a["args"]) for a in mon_off["osc_actions"]
+    ]
+
+    roland_fx = parse_studio_command("arm roland piano and arm fx send")
+    rfx_osc = [(a["address"], a["args"]) for a in roland_fx["osc_actions"]]
+    assert ("/live/track/set/arm", [0, 1]) in rfx_osc
+    assert ("/live/track/set/arm", [7, 1]) in rfx_osc
+
+    dup_cmd = parse_studio_command("duplicate roland piano")
+    assert "duplicate_track" in dup_cmd["intents"]
+    assert dup_cmd["pipeline_actions"][0]["action"] == "duplicate_track"
+    assert dup_cmd["pipeline_actions"][0]["params"]["blueprint_index"] == 0
+
+    # Shifted track_resolver test: after duplicating Roland Piano, Bass sits at index 5 instead of 4.
+    shifted = parse_studio_command(
+        "arm bass",
+        track_resolver=lambda bp_idx, layer=None: [bp_idx + 1] if bp_idx >= 1 else [0, 1],
+    )
+    assert ("/live/track/set/arm", [5, 1]) in [(a["address"], a["args"]) for a in shifted["osc_actions"]]
 
 
 def test_execute_command_dry_run() -> None:

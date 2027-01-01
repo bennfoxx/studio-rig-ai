@@ -1,18 +1,18 @@
 # Architecture & Build Plan: AI-Powered Studio Rig
 
-## 1. Compute Reality Check: M1 Mac Mini vs `imac-server`
+## 1. Compute Reality Check: M1 Mac Mini / iMac vs Older Intel Mac
 
-You mentioned hooking the rig up to an **M1 Mac Mini** and asked about the power of the **iMac** (`imac-server` or an older Intel iMac). Here is the crisp split:
+You mentioned hooking the rig up to an **M1 Mac Mini / iMac** and asked about the power of an older Intel iMac. Here is the crisp split:
 
-| Workload | M1 Mac Mini (Studio Desk) | Older Intel iMac / `imac-server` (Kaby Lake) |
+| Workload | M1 Mac Mini / iMac (Studio Desk) | Older Intel Mac Server (Kaby Lake) |
 |---|---|---|
-| **Ableton Live + TASCAM Model 12 USB audio** | **Ideal.** Low round-trip latency (~5–7 ms at 128 samples / 48 kHz), silent, Apple Silicon native Core Audio. | **Skip for live audio.** Older CPU, higher noise/latency, not physically at Adam's desk. |
+| **Ableton Live + TASCAM Model 12 USB audio** | **Ideal.** Low round-trip latency (~5–7 ms at 128 samples / 48 kHz), silent, Apple Silicon native Core Audio. | **Skip for live audio.** Older CPU, higher noise/latency, not physically at the desk. |
 | **Speech-to-Text (`whisper.cpp` / `mlx-whisper`)** | **Very fast.** M1 Neural Engine / Metal runs `whisper-small` / `base.en` in <0.5–1 s per utterance completely offline! | Too slow for snappy real-time voice triggers on CPU. |
-| **Web MIDI + AbletonOSC Local Bridge** | **Must run locally on the M1 Mac Mini** (Web MIDI & UDP `127.0.0.1:11000` need direct USB + local Ableton access). | Cannot see USB-MIDI cables plugged into the Mac Mini without extra networking. |
+| **Web MIDI + AbletonOSC Local Bridge** | **Must run locally on the M1 Mac** (Web MIDI & UDP `127.0.0.1:11000` need direct USB + local Ableton access). | Cannot see USB-MIDI cables plugged into the studio Mac without extra networking. |
 | **Static Manual Web Site & Session Archive** | Can run locally (`python3 -m http.server`) or GitHub Pages. | **Great fit** if you want an always-on LAN host for manuals, recorded stem backups, or async post-jam summaries/transcription. |
 | **Heavy LLM intent parsing (optional)** | Small local model (`Qwen/Llama 3B` via Ollama/MLX) works if ≥16 GB RAM; otherwise use fast deterministic grammar + optional cloud API only for open-ended questions. | Not needed for live recording commands — keep live voice commands fast & deterministic! |
 
-**Recommendation:** Run **everything real-time directly on the M1 Mac Mini** (Ableton Live + `AbletonOSC` + local Whisper + Python WebSocket bridge + browser UI). Don't even touch `imac-server` during live sessions — at most use it later for backups or hosting the manual site.
+**Recommendation:** Run **everything real-time directly on the M1 Mac** (Ableton Live + `AbletonOSC` + local Whisper + Python bridge + browser UI). Don't rely on a separate Intel Mac during live sessions — at most use one later for backups or hosting the manual site.
 
 ---
 

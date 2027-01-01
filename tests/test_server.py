@@ -217,3 +217,154 @@ def test_api_ask_offline_troubleshoot(bridge_url: str) -> None:
     assert isinstance(answer, str) and len(answer) > 40
     assert not re.match(r"^(sure|hello|hi|hey|happy to help|of course)\b", answer, re.I)
     assert not re.search(r"\b(i am|i'm|i can|i will|my name)\b", answer, re.I)
+
+
+def test_api_ableton_state_setup_track_transport_and_custom_drum_grid(bridge_url: str) -> None:
+    status_st, ctype_st, raw_st = _get_raw(f"{bridge_url}/api/ableton/state")
+    assert status_st == 200
+    assert "application/json" in ctype_st
+    st = json.loads(raw_st.decode("utf-8"))
+    assert st["ok"] is True
+    assert len(st["tracks"]) == 9
+    assert st["tracks"][0]["monitoring_state"] == 2
+    assert st["tracks"][8]["kind"] == "midi"
+
+    status_rig, rig = _post_json(
+        f"{bridge_url}/api/ableton/setup-rig",
+        {"mode": "setup", "preset": "print_loops_fx"},
+    )
+    assert status_rig == 200
+    assert rig["ok"] is True
+    assert rig["state"]["tracks"][7]["arm"] is True
+    assert rig["state"]["tracks"][0]["arm"] is False
+
+    status_trk, trk = _post_json(
+        f"{bridge_url}/api/ableton/track",
+        {"action": "set", "track_index": 1, "name": "2 Guitar Amp", "mute": True, "monitoring_state": 1},
+    )
+    assert status_trk == 200
+    assert trk["state"]["tracks"][1]["name"] == "2 Guitar Amp"
+    assert trk["state"]["tracks"][1]["mute"] is True
+    assert trk["state"]["tracks"][1]["monitoring_state"] == 1
+
+    status_add, added = _post_json(
+        f"{bridge_url}/api/ableton/track",
+        {"action": "create_audio", "name": "Perc Overdub", "arm": True},
+    )
+    assert status_add == 200
+    assert len(added["state"]["tracks"]) == 10
+    assert added["state"]["tracks"][9]["name"] == "Perc Overdub"
+
+    status_tr, tr = _post_json(
+        f"{bridge_url}/api/ableton/transport",
+        {"action": "set_tempo", "bpm": 118.5},
+    )
+    assert status_tr == 200
+    assert tr["state"]["song"]["tempo"] == 118.5
+
+    status_sc, sc = _post_json(
+        f"{bridge_url}/api/ableton/transport",
+        {"action": "fire_scene", "scene_index": 1},
+    )
+    assert status_sc == 200
+    assert sc["state"]["song"]["is_playing"] is True
+    assert sc["state"]["tracks"][7]["clips"][1]["is_recording"] is True
+
+    # Custom clickable drum step grid -> OSC clip
+    status_dm, dm = _post_json(
+        f"{bridge_url}/api/drum-capture",
+        {
+            "bpm": 118.5,
+            "bars": 1,
+            "target_track": 8,
+            "clip_slot": 0,
+            "execute_osc": True,
+            "notes": [
+                {"pitch": 36, "start_beat": 0.0, "duration": 0.225, "velocity": 115},
+                {"pitch": 38, "start_beat": 1.0, "duration": 0.225, "velocity": 108},
+                {"pitch": 42, "start_beat": 0.5, "duration": 0.225, "velocity": 90},
+            ],
+        },
+    )
+    assert status_dm == 200
+    assert dm["ok"] is True
+    assert dm["onset_count"] == 3
+    addrs = [m["address"] for m in dm["osc_messages"]]
+    assert addrs == [
+        "/live/clip_slot/create_clip",
+        "/live/clip/add/notes",
+        "/live/clip_slot/fire",
+    ]
+
+
+def test_api_duplicate_track_and_voice_duplicate(bridge_url: str) -> None:
+    status, dup = _post_json(
+        f"{bridge_url}/api/ableton/track",
+        {"action": "duplicate", "track_index": 0},
+    )
+    assert status == 200
+    assert dup["ok"] is True
+    assert dup["created_name"] == "1 Roland Piano · 2"
+    assert dup["created_index"] == 1
+    assert dup["state"]["tracks"][1]["ext_in"] == "1"
+    assert dup["state"]["tracks"][1]["monitoring_state"] == 2
+
+    status_ren, ren = _post_json(
+        f"{bridge_url}/api/ableton/track",
+        {"action": "set", "track_index": 1, "name": "Strings", "keep_prefix": True},
+    )
+    assert status_ren == 200
+    assert ren["state"]["tracks"][1]["name"] == "1 Roland Piano · Strings"
+
+    status_cmd, cmd = _post_json(
+        f"{bridge_url}/api/command",
+        {"utterance": "duplicate roland piano", "execute_osc": True},
+    )
+    assert status_cmd == 200
+    assert cmd["matched"] is True
+    assert cmd["pipeline_actions"][0]["created_name"] == "1 Roland Piano · 3"
+
+    # Voice command "mute bass" should target the shifted Bass index (6, not 4!).
+    status_bass, bass = _post_json(
+        f"{bridge_url}/api/command",
+        {"utterance": "mute bass", "execute_osc": True},
+    )
+    assert status_bass == 200
+    assert ("/live/track/set/mute", [6, 1]) in [(a["address"], a["args"]) for a in bass["osc_actions"]]
+
+
+def test_api_system_update_dirty_and_clean_ff(bridge_url: str) -> None:
+    from bridge import updater
+
+    # Dirty tracked tree must skip pull without clobbering local changes.
+    dirty_proc = mock.Mock(returncode=0, stdout=" M web/app.js\n", stderr="")
+    sha_proc = mock.Mock(returncode=0, stdout="abc1234\n", stderr="")
+    with mock.patch("bridge.updater._run_git", side_effect=[sha_proc, sha_proc, dirty_proc]):
+        dirty_res = updater.pull_latest_updates(REPO_ROOT)
+    assert dirty_res["ok"] is True
+    assert dirty_res["updated"] is False
+    assert dirty_res["dirty"] is True
+
+    # Clean fast-forward update via HTTP endpoint detects bridge/*.py change safely.
+    with mock.patch(
+        "bridge.server.pull_latest_updates",
+        return_value={
+            "ok": True,
+            "updated": True,
+            "dirty": False,
+            "old_sha": "1111111",
+            "current_sha": "2222222",
+            "py_changed": True,
+            "message": "Updated 1111111 -> 2222222",
+        },
+    ):
+        status_upd, upd = _post_json(
+            f"{bridge_url}/api/system/update",
+            {"allow_restart": False},
+        )
+    assert status_upd == 200
+    assert upd["ok"] is True
+    assert upd["updated"] is True
+    assert upd["restarting"] is False
+    assert upd["current_sha"] == "2222222"
+

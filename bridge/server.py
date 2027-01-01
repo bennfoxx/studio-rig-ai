@@ -19,6 +19,7 @@ import os
 import shutil
 import socket
 import sys
+import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -28,7 +29,8 @@ from urllib.parse import unquote, urlparse
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from bridge.drum_capture import synthesize_test_beat_wav, wav_to_drum_notes
+from bridge.ableton_session import AbletonSessionManager
+from bridge.drum_capture import notes_to_osc_clip, synthesize_test_beat_wav, wav_to_drum_notes
 from bridge.intents import execute_command
 from bridge.osc_client import AbletonOSCClient
 from bridge.ptt_whisper import (
@@ -37,6 +39,7 @@ from bridge.ptt_whisper import (
     list_audio_input_devices,
     transcribe_audio_bytes,
 )
+from bridge.updater import get_git_version, pull_latest_updates
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_WEB_DIR = REPO_ROOT / "web"
@@ -93,6 +96,7 @@ class StudioBridgeContext:
         web_dir: Path = DEFAULT_WEB_DIR,
     ) -> None:
         self.osc = osc_client
+        self.session = AbletonSessionManager(osc_client)
         self.web_dir = Path(web_dir).resolve()
 
 
@@ -170,6 +174,9 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/status":
             self._handle_status()
             return
+        if path == "/api/ableton/state":
+            self._handle_ableton_state()
+            return
         if path.startswith("/api/"):
             self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": f"Unknown endpoint: {path}"})
             return
@@ -192,6 +199,14 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             self._handle_drum_capture(body)
         elif path == "/api/ask":
             self._handle_ask(body)
+        elif path == "/api/ableton/setup-rig":
+            self._handle_ableton_setup_rig(body)
+        elif path == "/api/ableton/track":
+            self._handle_ableton_track(body)
+        elif path == "/api/ableton/transport":
+            self._handle_ableton_transport(body)
+        elif path == "/api/system/update":
+            self._handle_system_update(body)
         else:
             self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": f"Unknown endpoint: {path}"})
 
@@ -238,12 +253,83 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         payload = {
             "ok": True,
             "dry_run": ctx.osc.dry_run,
+            "version": get_git_version(REPO_ROOT),
             "osc": ctx.osc.ping(timeout=0.2),
             "stt": detect_stt_backends(),
             "audio_inputs": list_audio_input_devices(),
             "openclaw": probe_openclaw_status(host="127.0.0.1", port=18789, timeout=0.15),
         }
         self._send_json(HTTPStatus.OK, payload)
+
+    def _handle_system_update(self, body: dict[str, Any]) -> None:
+        res = pull_latest_updates(REPO_ROOT)
+        allow_restart = bool(body.get("allow_restart", True)) and not self.server.context.osc.dry_run
+        restarting = bool(res.get("ok") and res.get("updated") and res.get("py_changed") and allow_restart)
+        res["restarting"] = restarting
+        status = HTTPStatus.OK if res.get("ok") else HTTPStatus.BAD_GATEWAY
+        self._send_json(status, res)
+        if restarting:
+            def _exec_restart() -> None:
+                os.execv(sys.executable, [sys.executable, "-m", "bridge.server", *sys.argv[1:]])
+
+            timer = threading.Timer(0.35, _exec_restart)
+            timer.daemon = True
+            timer.start()
+
+    def _apply_execution_to_session(self, result: dict[str, Any], execute_osc: bool) -> None:
+        if not execute_osc:
+            return
+        session = self.server.context.session
+        osc_actions = result.get("osc_actions") or []
+        if osc_actions:
+            session.apply_osc_actions(osc_actions)
+        for p_action in result.get("pipeline_actions") or []:
+            act = p_action.get("action")
+            params = p_action.get("params") or {}
+            if act == "setup_studio_tracks":
+                preset = str(params.get("preset") or "full_band")
+                setup_res = session.setup_studio_tracks(preset=preset)
+                result.setdefault("osc_results", []).extend(setup_res.get("osc_results") or [])
+            elif act == "duplicate_track":
+                bp_idx = int(params.get("blueprint_index", 0))
+                resolved = session.resolve_blueprint_indices(bp_idx, layer=1)
+                if resolved:
+                    dup_res = session.duplicate_track(resolved[0])
+                    result.setdefault("osc_results", []).extend(dup_res.get("osc_results") or [])
+                    p_action["created_name"] = dup_res.get("created_name")
+                    p_action["created_index"] = dup_res.get("created_index")
+
+    def _handle_ableton_state(self) -> None:
+        self._send_json(HTTPStatus.OK, self.server.context.session.get_state(refresh_live=True))
+
+    def _handle_ableton_setup_rig(self, body: dict[str, Any]) -> None:
+        mode = str(body.get("mode") or "setup").strip().lower()
+        preset = str(body.get("preset") or "full_band").strip().lower()
+        try:
+            if mode == "preset":
+                res = self.server.context.session.apply_preset(preset)
+            else:
+                res = self.server.context.session.setup_studio_tracks(preset=preset)
+        except ValueError as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+            return
+        self._send_json(HTTPStatus.OK, res)
+
+    def _handle_ableton_track(self, body: dict[str, Any]) -> None:
+        try:
+            res = self.server.context.session.update_track(body)
+        except ValueError as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+            return
+        self._send_json(HTTPStatus.OK, res)
+
+    def _handle_ableton_transport(self, body: dict[str, Any]) -> None:
+        try:
+            res = self.server.context.session.control_transport(body)
+        except ValueError as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+            return
+        self._send_json(HTTPStatus.OK, res)
 
     def _handle_command(self, body: dict[str, Any]) -> None:
         utterance = str(body.get("utterance") or "")
@@ -255,7 +341,9 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             self.server.context.osc,
             execute_osc=execute_osc,
             require_wake_word=require_wake_word,
+            track_resolver=self.server.context.session.resolve_blueprint_indices,
         )
+        self._apply_execution_to_session(result, execute_osc)
         self._send_json(HTTPStatus.OK, {"ok": True, **result})
 
     def _handle_ptt(self, body: dict[str, Any]) -> None:
@@ -328,7 +416,9 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                 self.server.context.osc,
                 execute_osc=execute_osc,
                 require_wake_word=require_wake_word,
+                track_resolver=self.server.context.session.resolve_blueprint_indices,
             )
+            self._apply_execution_to_session(exec_res, execute_osc)
 
         self._send_json(
             HTTPStatus.OK,
@@ -344,47 +434,60 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
     def _handle_drum_capture(self, body: dict[str, Any]) -> None:
         demo = bool(body.get("demo", False))
         execute_osc = bool(body.get("execute_osc", True))
+        custom_notes = body.get("notes")
 
         try:
             bpm = float(body.get("bpm", 120.0))
             bars = int(body.get("bars", 2))
-            target_track = int(body.get("target_track", 8))
+            default_drum_track = self.server.context.session.find_role_track_index("midi_drums", default=8)
+            target_track = int(body.get("target_track", default_drum_track))
             clip_slot = int(body.get("clip_slot", 0))
         except (TypeError, ValueError) as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"Invalid numeric parameter: {exc}"})
             return
 
-        if demo:
-            try:
-                wav_bytes = synthesize_test_beat_wav(bpm=bpm, bars=bars)
-            except ValueError as exc:
-                self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
-                return
+        if isinstance(custom_notes, list):
+            capture = notes_to_osc_clip(
+                custom_notes,
+                bpm=bpm,
+                bars=bars,
+                track_idx=target_track,
+                clip_slot=clip_slot,
+            )
         else:
-            raw_b64 = body.get("wav_b64")
-            if not raw_b64:
-                self._send_json(
-                    HTTPStatus.BAD_REQUEST,
-                    {"ok": False, "error": "Provide wav_b64 or set demo=true."},
-                )
-                return
-            try:
-                wav_bytes = _decode_base64_payload(str(raw_b64))
-            except (binascii.Error, ValueError) as exc:
-                self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"Invalid wav_b64 payload: {exc}"})
-                return
+            if demo:
+                try:
+                    wav_bytes = synthesize_test_beat_wav(bpm=bpm, bars=bars)
+                except ValueError as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+                    return
+            else:
+                raw_b64 = body.get("wav_b64")
+                if not raw_b64:
+                    self._send_json(
+                        HTTPStatus.BAD_REQUEST,
+                        {"ok": False, "error": "Provide wav_b64, notes, or set demo=true."},
+                    )
+                    return
+                try:
+                    wav_bytes = _decode_base64_payload(str(raw_b64))
+                except (binascii.Error, ValueError) as exc:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"Invalid wav_b64 payload: {exc}"})
+                    return
 
-        capture = wav_to_drum_notes(
-            wav_bytes,
-            bpm=bpm,
-            bars=bars,
-            track_idx=target_track,
-            clip_slot=clip_slot,
-        )
+            capture = wav_to_drum_notes(
+                wav_bytes,
+                bpm=bpm,
+                bars=bars,
+                track_idx=target_track,
+                clip_slot=clip_slot,
+            )
+
         osc_results: list[dict[str, Any]] = []
         if capture.get("ok") and execute_osc:
             for msg in capture.get("osc_messages", []):
                 osc_results.append(self.server.context.osc.send(msg["address"], msg["args"]))
+            self.server.context.session.apply_osc_actions(capture.get("osc_messages", []))
 
         status = HTTPStatus.OK if capture.get("ok") else HTTPStatus.BAD_REQUEST
         self._send_json(

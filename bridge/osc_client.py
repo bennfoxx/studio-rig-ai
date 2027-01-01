@@ -5,6 +5,8 @@ from __future__ import annotations
 import errno
 import socket
 import struct
+import threading
+import time
 from collections.abc import Sequence
 from typing import Any
 
@@ -149,6 +151,7 @@ class AbletonOSCClient:
         self.port = int(port)
         self.reply_port = int(reply_port)
         self.dry_run = bool(dry_run)
+        self._query_lock = threading.Lock()
 
     def _bind_reply_host(self) -> str:
         return "127.0.0.1" if self.host in ("127.0.0.1", "localhost") else ""
@@ -213,54 +216,63 @@ class AbletonOSCClient:
 
         bind_host = self._bind_reply_host()
         preferred_port = 0 if self.reply_port == self.port else self.reply_port
+        deadline = time.monotonic() + max(0.01, float(timeout))
+        allow_wildcard = "*" in address
 
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-                try:
-                    sock.bind((bind_host, preferred_port))
-                except OSError as bind_err:
-                    if preferred_port != 0 and bind_err.errno in (errno.EADDRINUSE, errno.EACCES):
-                        sock.bind((bind_host, 0))
-                    else:
-                        raise
+        with self._query_lock:
+            try:
+                with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                    try:
+                        sock.bind((bind_host, preferred_port))
+                    except OSError as bind_err:
+                        if preferred_port != 0 and bind_err.errno in (errno.EADDRINUSE, errno.EACCES):
+                            sock.bind((bind_host, 0))
+                        else:
+                            raise
 
-                sock.settimeout(max(0.01, float(timeout)))
-                sock.sendto(packet, (self.host, self.port))
-                reply_bytes, _ = sock.recvfrom(65535)
-                reply_address, reply_args = decode_osc_packet(reply_bytes)
+                    sock.sendto(packet, (self.host, self.port))
+                    while True:
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            raise TimeoutError("timed out waiting for matching OSC reply")
+                        sock.settimeout(remaining)
+                        reply_bytes, _ = sock.recvfrom(65535)
+                        reply_address, reply_args = decode_osc_packet(reply_bytes)
+                        if allow_wildcard or reply_address == address:
+                            return {
+                                "ok": True,
+                                "dry_run": False,
+                                "address": address,
+                                "args": arg_list,
+                                "reply_address": reply_address,
+                                "reply": reply_args,
+                                "bytes": len(packet),
+                                "error": None,
+                            }
+                        # Ignore stale buffered packets from prior timed-out queries.
+            except TimeoutError:
                 return {
-                    "ok": True,
+                    "ok": False,
                     "dry_run": False,
                     "address": address,
                     "args": arg_list,
-                    "reply_address": reply_address,
-                    "reply": reply_args,
+                    "reply_address": None,
+                    "reply": [],
                     "bytes": len(packet),
-                    "error": None,
+                    "error": "timeout",
                 }
-        except TimeoutError:
-            return {
-                "ok": False,
-                "dry_run": False,
-                "address": address,
-                "args": arg_list,
-                "reply_address": None,
-                "reply": [],
-                "bytes": len(packet),
-                "error": "timeout",
-            }
-        except (OSError, ValueError) as exc:
-            return {
-                "ok": False,
-                "dry_run": False,
-                "address": address,
-                "args": arg_list,
-                "reply_address": None,
-                "reply": [],
-                "bytes": len(packet),
-                "error": str(exc),
-            }
+            except (OSError, ValueError) as exc:
+                return {
+                    "ok": False,
+                    "dry_run": False,
+                    "address": address,
+                    "args": arg_list,
+                    "reply_address": None,
+                    "reply": [],
+                    "bytes": len(packet),
+                    "error": str(exc),
+                }
 
     def ping(self, timeout: float = 0.3) -> dict[str, Any]:
         """Probe AbletonOSC reachability via ``/live/application/get/version``."""

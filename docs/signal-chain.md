@@ -14,15 +14,15 @@ Upgrades the baseline diagram (`docs/diagrams/current-signal-chain.svg`) into a 
 
 | Model 12 Ch | Source | Input | `INST` | `+48V` | `MODE` | `MAIN` | `SUB` (to RC-500) | `AUX 1` (to Global Pedals) |
 |---|---|---|---|---|---|---|---|---|
-| **Ch 1** | **Shure SM58** (Vocals / Beatbox) | XLR | OFF | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
-| **Ch 2** | **Electric Guitar** (core drive/wah board *or* **SM57** on guitar amp / doumbek) | 1/4" or XLR | ON only if direct passive gtr | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
-| **Mac Mini USB** | **3rd Dedicated Command Mic** (isolated USB mic / 1-ch USB interface — *never through Model 12!*) | Direct USB to Mac Mini | N/A | **OFF** | Browser/Bridge `PTT` & `Hands-Free` | **NEVER monitor** | N/A | N/A |
-| **Ch 3** | **Electric Bass** | 1/4" TS | ON (passive) | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
-| **Ch 4** | **Korg minilogue** (mono) | 1/4" TS | OFF | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
-| **Ch 5** | **Casio ToneBank** (CT-6xx mono) | 1/4" TS | OFF | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
-| **Ch 6** | **Global Pedal FX Return** *(replaces Line 6 POD!)* | 1/4" TS | **OFF** | **OFF** | `LIVE` | **ON** | Optional (prints wet FX to looper!) | **`0` / `-∞` (MANDATORY!)** |
-| **Ch 7/8** | **Roland FA-08 L/R** (Keys, Sequencer, Drums) | Dual 1/4" TS | N/A | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
-| **Ch 9/10** | **BOSS RC-500 Return L/R** | Dual 1/4" TS | N/A | **OFF** | `LIVE` | **ON** | **OFF (MANDATORY!)** | Optional (see Rule #3 below!) |
+| **Ch 1** | **Roland Piano (FA-08)** | 1/4" TS (mono/L) | OFF | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
+| **Ch 2** | **Casio Keyboard** (CT-6xx) | 1/4" TS (mono) | OFF | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
+| **Ch 3** | **Korg minilogue** (mono) | 1/4" TS | OFF | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
+| **Ch 4** | **Electric Guitar** (core drive/wah board *or* amp direct) | 1/4" TS | ON if passive direct | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
+| **Ch 5** | **Electric Bass** | 1/4" TS | ON (passive) | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
+| **Ch 6** | **Mic 1 — Shure SM58** (Vocals / Beatbox) | XLR | OFF | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
+| **Ch 7** | **Mic 2 — Shure SM57** (Guitar amp / Doumbek, mono L of `7/8`) | XLR | OFF | **OFF** | `LIVE` | ON | Toggle per jam | Dial to taste |
+| **Ch 9/10** | **FX Send / Looper Return L/R** (External Pedals / RC-500) | Dual 1/4" TS | N/A | **OFF** | `LIVE` | **ON** | **OFF (MANDATORY!)** | **`0` / `-∞` (MANDATORY!)** |
+| **Mac USB** | **3rd Dedicated Command Mic** (isolated USB mic — *never through Model 12!*) | Direct USB to Mac | N/A | **OFF** | Browser/Bridge `PTT` & `Hands-Free` | **NEVER monitor** | N/A | N/A |
 
 ### Should You Use the Line 6 POD?
 - **Short answer: Leave it off the mixer (`Ch 6` is 10x more valuable as your Global Pedal FX Return or a dedicated 2nd SM57 mic for the Meinl doumbek / guitar amp).**

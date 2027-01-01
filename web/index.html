@@ -3,326 +3,496 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Studio Rig AI — Ableton × MIDI Patchbay &amp; Reference Hub</title>
+  <title>Studio Rig AI — Model 12 &amp; Ableton Console</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Unified macOS × Ableton Slim Top Bar -->
+  <!-- Unified Pro-Audio Transport & Navigation Bar -->
   <header class="topbar">
     <div class="tb-left">
-      <div class="traffic-dots" aria-hidden="true">
-        <span class="dot red"></span><span class="dot amber"></span><span class="dot green"></span>
+      <div class="brand">
+        <span class="brand-mark">STUDIO RIG</span>
+        <span id="conn-pill" class="status-tag sim" title="AbletonOSC connection state">
+          <i class="led amber"></i><span id="conn-label">SIM RIG</span>
+        </span>
       </div>
-      <span class="brand-mark">STUDIO RIG</span>
+
       <nav class="seg-nav" role="tablist" aria-label="Workspace views">
-        <button class="seg-btn active" data-view="hud" role="tab" aria-selected="true">HUD</button>
+        <button class="seg-btn active" data-view="session" role="tab" aria-selected="true">SESSION</button>
+        <button class="seg-btn" data-view="hud" role="tab" aria-selected="false">HUD</button>
         <button class="seg-btn" data-view="patch" role="tab" aria-selected="false">PATCH</button>
-        <button class="seg-btn" data-view="docs" role="tab" aria-selected="false">DOCS</button>
-        <button class="seg-btn" data-view="mic" role="tab" aria-selected="false">MIC</button>
+        <button class="seg-btn" data-view="manuals" role="tab" aria-selected="false">MANUALS</button>
       </nav>
     </div>
 
     <div class="tb-center">
-      <div class="spotlight">
-        <span class="kbd">⌘K</span>
-        <input
-          id="spotlight-input"
-          type="text"
-          placeholder='Search manuals or type command ("130 bpm and prime all")…'
-          autocomplete="off"
-        />
-        <button id="spotlight-go" class="spot-btn" title="Run command or search manuals">↵</button>
+      <div class="transport-deck">
+        <button id="btn-tap-tempo" class="t-text-btn" title="Tap Tempo">TAP</button>
+
+        <div class="lcd-tempo" title="Master Tempo (click number to edit)">
+          <button id="bpm-down" class="lcd-step" aria-label="Decrease BPM">&minus;</button>
+          <input id="tb-bpm-input" class="lcd-num" type="number" min="40" max="260" step="0.5" value="130.00" aria-label="Tempo BPM" />
+          <span class="lcd-unit">BPM</span>
+          <button id="bpm-up" class="lcd-step" aria-label="Increase BPM">+</button>
+        </div>
+
+        <div class="lcd-meter" aria-label="Time signature and bar position">
+          <span class="lcd-sig">4/4</span>
+          <span id="tb-bar" class="lcd-bar">01.1</span>
+        </div>
+
+        <div class="cnt-select-wrap" title="Count-in bars before recording">
+          <span class="cnt-label">CNT</span>
+          <select id="cnt-select" aria-label="Count-in bars">
+            <option value="0">OFF</option>
+            <option value="1">1B</option>
+            <option value="2" selected>2B</option>
+            <option value="4">4B</option>
+          </select>
+        </div>
+
+        <div class="transport-btns" role="group" aria-label="Ableton transport">
+          <button id="tr-play" class="t-btn play" title="Play (Space)">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 2.8v10.4L12.8 8z" fill="currentColor"/></svg>
+          </button>
+          <button id="tr-stop" class="t-btn stop" title="Stop">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1" fill="currentColor"/></svg>
+          </button>
+          <button id="tr-rec" class="t-btn rec" title="Arrangement Record">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.5" fill="currentColor"/></svg>
+          </button>
+          <button id="tr-session-rec" class="t-btn srec" title="Session Record / Overdub">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 5.4v5.2M5.4 8h5.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </button>
+          <button id="tr-loop" class="t-btn loop" title="Arrangement Loop">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6.2A2.2 2.2 0 0 1 5.2 4h6.3M10 2.5L12 4l-2 1.5M13 9.8A2.2 2.2 0 0 1 10.8 12H4.5M6 13.5L4 12l2-1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button id="tr-click" class="t-btn click active" title="Metronome">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 13h6l-1.3-9.5H6.3L5 13z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 10.5l3-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </button>
+          <button id="tr-capture" class="t-btn capture" title="Capture MIDI">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>
+          </button>
+          <button id="tr-undo" class="t-btn undo" title="Undo in Ableton">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 6.5H3V4M3.3 6.3A5 5 0 1 1 5 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
       </div>
     </div>
 
     <div class="tb-right">
-      <div class="bpm-readout" title="Ableton Live Master Clock Tempo">
-        <button id="bpm-down" class="bpm-step" aria-label="Decrease BPM">−</button>
-        <span id="tb-bpm">130.00</span>
-        <span class="unit">BPM</span>
-        <button id="bpm-up" class="bpm-step" aria-label="Increase BPM">+</button>
+      <div class="spotlight">
+        <span class="kbd">⌘K</span>
+        <input id="spotlight-input" type="text" placeholder="Search or command…" autocomplete="off" />
+        <button id="spotlight-go" class="spot-btn" title="Execute command or search">
+          <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M11 3v4.5a1 1 0 0 1-1 1H3.5M5.5 6L3 8.5 5.5 11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
       </div>
-      <span class="led-pill ok" title="All mics are dynamic Shure SM58/SM57 — keep +48V OFF"><i class="led green"></i>+48V OFF</span>
-      <span id="safety-sub" class="led-pill ok" title="Anti-feedback rule: Ch 9/10 SUB must stay OFF"><i class="led amber"></i>9/10 SUB</span>
-      <span id="bridge-dot" class="led-pill warn" title="Local bridge status"><i class="led"></i>BRIDGE</span>
-      <button id="btn-top-midi" class="led-pill action" title="Connect browser Web MIDI"><i class="led cyan"></i><span id="top-midi-label">MIDI</span></button>
+
+      <div class="voice-cluster">
+        <button id="btn-top-ptt" class="ptt-btn" title="Hold to Talk (or hold V key)">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="6" y="2.2" width="4" height="7.2" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 7.8a4 4 0 0 0 8 0M8 11.8v2M6 13.8h4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <span>PTT</span>
+          <span class="mini-rms"><i id="top-rms-fill"></i></span>
+        </button>
+        <button id="btn-top-hf" class="t-text-btn" title="Toggle hands-free 'studio' wake word">HF</button>
+      </div>
+
+      <span class="safety-lock" title="All mics are dynamic Shure SM58/SM57 — keep +48V OFF">+48V OFF</span>
+      <button id="btn-top-midi" class="t-text-btn midi-btn" title="Connect browser Web MIDI">
+        <i class="led" id="top-midi-led"></i><span id="top-midi-label">MIDI</span>
+      </button>
+      <button id="btn-top-update" class="t-text-btn" title="Pull latest updates from GitHub">UPD</button>
+      <button id="btn-open-io" class="t-text-btn io-btn" title="Audio, Voice Mic & MIDI I/O Setup">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="6" cy="4" r="1.4" fill="#181a1f" stroke="currentColor" stroke-width="1.3"/><circle cx="10.5" cy="8" r="1.4" fill="#181a1f" stroke="currentColor" stroke-width="1.3"/><circle cx="7" cy="12" r="1.4" fill="#181a1f" stroke="currentColor" stroke-width="1.3"/></svg>
+        <span>I/O</span>
+      </button>
     </div>
   </header>
 
   <main class="workspace">
-    <!-- ==================== VIEW 1: HUD (CONCEPT C — RECORDING & LOOPING FOCUS) ==================== -->
-    <section id="view-hud" class="view active" role="tabpanel">
-      <div class="hud-stage" id="hud-stage">
-        <svg id="hud-cables" class="cable-layer" aria-hidden="true"></svg>
+    <!-- Count-in overlay (only visible during armed beat count-in) -->
+    <div id="countin-overlay" class="countin-overlay hidden" aria-live="assertive">
+      <div class="countin-box">
+        <span class="countin-kicker">COUNT-IN</span>
+        <span id="countin-num" class="countin-num">4</span>
+        <span id="countin-label" class="countin-sub">BEATBOX CAPTURE</span>
+      </div>
+    </div>
 
-        <!-- Orbiting Left Column -->
-        <div class="hud-col left">
-          <article class="hud-node n-silver" id="hud-model12" data-inspect="tascam-model-12">
-            <div class="node-head">
-              <span class="node-title">TASCAM MODEL 12</span>
-              <span class="node-tag">ARM TRACKS</span>
-            </div>
-            <div class="arm-strip" id="hud-arm-strip">
-              <button class="arm-pill" data-track="0" data-cmd="mic 1" title="Track 0 · Ch 1 Shure SM58">CH1<span>SM58</span></button>
-              <button class="arm-pill" data-track="1" data-cmd="guitar" title="Track 1 · Ch 2 Guitar / SM57">CH2<span>GTR</span></button>
-              <button class="arm-pill" data-track="2" data-cmd="bass" title="Track 2 · Ch 3 Bass">CH3<span>BASS</span></button>
-              <button class="arm-pill" data-track="3" data-cmd="minilogue" title="Track 3 · Ch 4 minilogue">CH4<span>KORG</span></button>
-              <button class="arm-pill" data-track="4" data-cmd="casio" title="Track 4 · Ch 5 Casio ToneBank">CH5<span>CSIO</span></button>
-              <button class="arm-pill" data-track="6" data-cmd="fa-08" title="Track 6 · Ch 7/8 Roland FA-08">7/8<span>FA08</span></button>
-            </div>
-            <div class="node-foot">
-              <button class="mini-btn" id="hud-prime-all">PRIME ALL</button>
-              <button class="mini-btn" id="hud-disarm-all">DISARM</button>
-              <span class="muted mono">48 kHz · PRE COMP</span>
-            </div>
-          </article>
-
-          <article class="hud-node n-emerald" id="hud-pedals" data-inspect="aux1-pedals">
-            <div class="node-head">
-              <span class="node-title">GLOBAL PEDAL BUS</span>
-              <span class="node-tag green">AUX 1 → CH 6</span>
-            </div>
-            <p class="node-sub">POST FADER · Keep <strong>CH 6 AUX 1 = 0</strong> · Never plug AUX 2</p>
-            <div class="mini-meters">
-              <span class="m-bar"><i style="width:62%"></i></span>
-              <span class="mono ok-txt">FX WET</span>
-            </div>
-          </article>
-
-          <article class="hud-node n-lime" id="hud-casio" data-inspect="casio-tonebank">
-            <div class="node-head">
-              <span class="node-title">CASIO CT-6XX</span>
-              <span class="node-tag lime">CH 5 · MIDI 4</span>
-            </div>
-            <p class="node-sub">5-pin DIN via Model 12 · Check rear <strong>A4 = 442 Hz</strong> knob</p>
-          </article>
+    <!-- ==================== VIEW 1: SESSION (DEFAULT CONSOLE) ==================== -->
+    <section id="view-session" class="view active" role="tabpanel">
+      <!-- Action & Preset Toolbar -->
+      <div class="rig-toolbar">
+        <div class="rig-actions">
+          <button id="btn-setup-tracks" class="btn-primary" title="Create/align all 9 Model 12 + MIDI tracks in Ableton Live and lock audio monitoring OFF">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11.5V4.5M6.3 11.5V6.5M9.7 11.5V3.5M13 11.5V7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <span>BUILD / SYNC 9 ABLETON TRACKS</span>
+          </button>
+          <button id="btn-dup-track" class="btn-util" title="Duplicate selected track with consistent name &amp; routing (Cmd+D · Shift to include clips)">DUP TRACK</button>
+          <button id="btn-add-audio" class="btn-util">+ AUDIO</button>
+          <button id="btn-add-midi" class="btn-util">+ MIDI</button>
         </div>
 
-        <!-- Center Hero: Circular MIDI Master Clock & Recording/Looping Transport -->
-        <div class="hud-center" id="hud-center">
-          <div class="clock-ring-wrap">
-            <svg id="clock-ring-svg" viewBox="0 0 320 320" class="clock-ring" aria-label="16-step MIDI master clock ring"></svg>
-            <div class="clock-core">
-              <span class="clock-kicker" id="clock-status">STOPPED · ABLETON CLK</span>
-              <div class="clock-bpm" id="hud-bpm">130</div>
-              <div class="clock-meta"><span class="unit">BPM</span> · <span id="hud-bar">BAR 01 · 1</span></div>
-              <div class="transport-row">
-                <button id="tr-play" class="tr-btn play" title="Play / Pause">▶</button>
-                <button id="tr-stop" class="tr-btn stop" title="Stop">■</button>
-                <button id="tr-rec" class="tr-btn rec" title="Arrangement Record">●</button>
-                <button id="tr-click" class="tr-btn click active" title="Toggle Metronome">CLK</button>
+        <div class="preset-bar" id="preset-bar" role="group" aria-label="Recording setup presets"></div>
+
+        <div class="rig-right">
+          <span id="rig-status-text" class="rig-status mono">7 armed &middot; Mon OFF (Model 12 Direct)</span>
+          <button id="btn-stop-clips" class="btn-util danger-hover">STOP CLIPS</button>
+        </div>
+      </div>
+
+      <!-- Unified Session Clip Matrix + Console Fader Strips -->
+      <div class="console-frame">
+        <div id="session-console" class="session-console" aria-label="Mixer channels and clip slots"></div>
+      </div>
+
+      <!-- 3-Module Bottom Hardware Performance Deck -->
+      <div class="perf-deck">
+        <!-- Module A: Interactive Drum Rack / Beatbox Sequencer -->
+        <article class="deck-mod mod-drum">
+          <header class="deck-head">
+            <div class="deck-title-group">
+              <span class="deck-cap" style="background:#c98a2c"></span>
+              <h2>DRUM RACK</h2>
+              <span class="deck-meta">TRK 9 &middot; CLIP 1</span>
+            </div>
+            <div class="deck-controls">
+              <select id="drum-bars" class="mini-select" aria-label="Drum clip length">
+                <option value="2" selected>2 BARS</option>
+                <option value="1">1 BAR</option>
+              </select>
+              <button id="btn-drum-rec" class="btn-sm rec-outline">REC MIC</button>
+              <button id="btn-drum-demo" class="btn-sm">DEMO</button>
+              <button id="btn-drum-clear" class="btn-sm">CLEAR</button>
+              <button id="btn-drum-push" class="btn-sm accent">PUSH</button>
+            </div>
+          </header>
+          <div id="drum-grid" class="drum-grid" aria-label="Clickable drum step sequencer"></div>
+          <div id="drum-meta" class="deck-foot mono">Click steps to edit Kick (36), Snare (38), Hat (42) or record beatbox/doumbek from mic.</div>
+        </article>
+
+        <!-- Module B: Korg minilogue CC Encoders + Scope -->
+        <article class="deck-mod mod-ml">
+          <header class="deck-head">
+            <div class="deck-title-group">
+              <span class="deck-cap" style="background:#d4488b"></span>
+              <h2>KORG MINILOGUE</h2>
+              <span class="deck-meta">CH 3 &middot; MIDI 3</span>
+            </div>
+            <div class="deck-controls">
+              <span class="mini-lbl mono">PGM</span>
+              <button id="ml-pc-down" class="step-sm" aria-label="Previous minilogue patch">&minus;</button>
+              <span id="ml-pc-val" class="mini-num mono">01</span>
+              <button id="ml-pc-up" class="step-sm" aria-label="Next minilogue patch">+</button>
+            </div>
+          </header>
+          <div class="ml-body">
+            <div class="knobs-row">
+              <div class="knob-unit" data-ch="3" data-cc="43" data-val="90" data-color="#1ca3d8">
+                <svg viewBox="0 0 52 52" class="knob-svg"></svg>
+                <div class="knob-meta"><span>CUTOFF</span><strong id="kv-43">90</strong></div>
               </div>
-              <button id="btn-hud-voice" class="hud-mic-pill" title="Hold to speak or toggle hands-free">
-                <i class="led cyan"></i><span id="hud-mic-text">"studio" ready</span>
+              <div class="knob-unit" data-ch="3" data-cc="44" data-val="24" data-color="#1ca3d8">
+                <svg viewBox="0 0 52 52" class="knob-svg"></svg>
+                <div class="knob-meta"><span>RESO</span><strong id="kv-44">24</strong></div>
+              </div>
+              <div class="knob-unit" data-ch="3" data-cc="24" data-val="40" data-color="#d4488b">
+                <svg viewBox="0 0 52 52" class="knob-svg"></svg>
+                <div class="knob-meta"><span>LFO</span><strong id="kv-24">40</strong></div>
+              </div>
+              <div class="knob-unit" data-ch="3" data-cc="30" data-val="64" data-color="#d4488b">
+                <svg viewBox="0 0 52 52" class="knob-svg"></svg>
+                <div class="knob-meta"><span>DELAY</span><strong id="kv-30">64</strong></div>
+              </div>
+            </div>
+            <svg id="session-ml-scope" class="scope-svg" viewBox="0 0 260 36" aria-label="minilogue filter waveform"></svg>
+          </div>
+        </article>
+
+        <!-- Module C: BOSS RC-500 Loop Station -->
+        <article class="deck-mod mod-rc">
+          <header class="deck-head">
+            <div class="deck-title-group">
+              <span class="deck-cap" style="background:#18a974"></span>
+              <h2>BOSS RC-500</h2>
+              <span class="deck-meta">CH 9/10 &middot; MIDI 14</span>
+            </div>
+            <div class="deck-controls">
+              <span class="mini-lbl mono">MEM</span>
+              <button id="rc-mem-down" class="step-sm" aria-label="Previous RC-500 memory">&minus;</button>
+              <span id="rc-mem-val" class="mini-num mono">01</span>
+              <button id="rc-mem-up" class="step-sm" aria-label="Next RC-500 memory">+</button>
+            </div>
+          </header>
+          <div class="rc-body">
+            <div class="rc-main-pads">
+              <button class="rc-pad" id="rc-t1-pad" data-loop="1" data-midi-ch="14" data-midi-cc="80" data-midi-val="127">
+                <span class="rc-pad-top"><strong>T1</strong><span id="rc-t1-state" class="rc-st">IDLE</span></span>
+                <span class="rc-pad-sub">REC / PLAY &middot; CC80</span>
+              </button>
+              <button class="rc-pad" id="rc-t2-pad" data-loop="2" data-midi-ch="14" data-midi-cc="81" data-midi-val="127">
+                <span class="rc-pad-top"><strong>T2</strong><span id="rc-t2-state" class="rc-st">IDLE</span></span>
+                <span class="rc-pad-sub">REC / PLAY &middot; CC81</span>
               </button>
             </div>
+            <div class="rc-sub-grid">
+              <button class="btn-sm" data-midi-ch="14" data-midi-cc="82" data-midi-val="127">T1 STOP</button>
+              <button class="btn-sm" data-midi-ch="14" data-midi-cc="83" data-midi-val="127">T2 STOP</button>
+              <button class="btn-sm" data-midi-ch="14" data-midi-cc="84" data-midi-val="127">UNDO</button>
+              <button class="btn-sm" data-midi-ch="14" data-midi-cc="85" data-midi-val="127">ALL START</button>
+              <button class="btn-sm" data-midi-ch="14" data-midi-cc="86" data-midi-val="127">LOOP FX</button>
+              <button class="btn-sm" data-midi-ch="14" data-midi-cc="87" data-midi-val="127">RHYTHM</button>
+            </div>
           </div>
+        </article>
+      </div>
+    </section>
 
-          <div class="hud-actions">
-            <button id="btn-expand-patch" class="expand-btn">
-              <span>EXPAND PATCHBAY</span>
-              <span class="arrow">→</span>
-            </button>
-            <button id="btn-hud-drum" class="expand-btn subtle" title="Synthesize & send demo 2-bar beat to Ableton Drum Rack">
-              <span>DEMO DRUM CLIP</span>
-            </button>
-          </div>
-          <div id="hud-toast" class="hud-toast mono">Click any module or cable to inspect · Press ⌘K for manuals &amp; commands</div>
+    <!-- ==================== VIEW 2: HUD (PERFORMANCE STAND-BACK VIEW) ==================== -->
+    <section id="view-hud" class="view" role="tabpanel">
+      <div class="hud-stage">
+        <div class="hud-col">
+          <article class="hud-card" data-inspect="tascam-model-12">
+            <div class="hud-card-head">
+              <h3>TASCAM MODEL 12</h3>
+              <span>TRACK ARM</span>
+            </div>
+            <div id="hud-arm-strip" class="hud-arm-grid"></div>
+            <div class="hud-card-foot">
+              <button id="hud-prime-all" class="btn-sm accent">FULL BAND</button>
+              <button id="hud-disarm-all" class="btn-sm">DISARM ALL</button>
+              <span class="mono muted small">48 kHz &middot; PRE-COMP</span>
+            </div>
+          </article>
+
+          <article class="hud-card" data-inspect="aux1-pedals">
+            <div class="hud-card-head">
+              <h3>CH 9/10 FX SEND BUS</h3>
+              <span class="c-emerald-txt">AUX 1 / SUB &rarr; CH 9/10</span>
+            </div>
+            <p class="hud-note">Keep <strong>CH 9/10 SUB = OFF</strong> and <strong>AUX 1 = 0</strong>. Leave rear AUX 2 open to preserve onboard Model 12 FX.</p>
+          </article>
+
+          <article class="hud-card" data-inspect="casio-tonebank">
+            <div class="hud-card-head">
+              <h3>CASIO KEYBOARD</h3>
+              <span class="c-lime-txt">CH 2 &middot; DIN MIDI 4</span>
+            </div>
+            <p class="hud-note">Verify rear tuning knob against 440 Hz reference (factory center A4 = 442 Hz).</p>
+          </article>
         </div>
 
-        <!-- Orbiting Right Column -->
-        <div class="hud-col right">
-          <article class="hud-node n-amber hero-loop" id="hud-rc500" data-inspect="boss-rc-500">
-            <div class="node-head">
-              <span class="node-title">BOSS RC-500</span>
-              <span class="node-tag amber">SUB → CH 9/10 · MIDI 14</span>
+        <div class="hud-center">
+          <div class="clock-ring-wrap">
+            <svg id="clock-ring-svg" viewBox="0 0 320 320" class="clock-ring" aria-label="16-step beat indicator"></svg>
+            <div class="clock-core">
+              <span id="hud-status" class="clock-kicker">STOPPED &middot; ABLETON CLK</span>
+              <div id="hud-bpm" class="clock-bpm">130</div>
+              <div class="clock-meta">BPM &middot; <span id="hud-bar">BAR 01.1</span></div>
+              <div class="hud-transport">
+                <button id="hud-play" class="t-btn play lg" title="Play">
+                  <svg viewBox="0 0 16 16"><path d="M4.2 2.8v10.4L12.8 8z" fill="currentColor"/></svg>
+                </button>
+                <button id="hud-stop" class="t-btn stop lg" title="Stop">
+                  <svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1" fill="currentColor"/></svg>
+                </button>
+                <button id="hud-rec" class="t-btn rec lg" title="Record">
+                  <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5" fill="currentColor"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="hud-actions">
+            <button id="btn-hud-to-session" class="btn-primary">OPEN MIXER CONSOLE</button>
+            <button id="btn-hud-to-patch" class="btn-util">VIEW SIGNAL PATCH</button>
+          </div>
+        </div>
+
+        <div class="hud-col">
+          <article class="hud-card" data-inspect="boss-rc-500">
+            <div class="hud-card-head">
+              <h3>BOSS RC-500</h3>
+              <span class="c-blue-txt">CH 9/10 &middot; MIDI 14</span>
             </div>
             <div class="loop-rings">
-              <button class="loop-ring-btn" id="loop-t1" data-ch="14" data-cc="80" title="Send CC 80 (Track 1 REC/PLAY)">
+              <button class="loop-ring-btn" id="hud-loop-t1" data-loop="1" data-midi-ch="14" data-midi-cc="80" data-midi-val="127">
                 <svg viewBox="0 0 88 88"><circle class="lr-bg" cx="44" cy="44" r="36"/><circle class="lr-arc t1" id="lr-arc-1" cx="44" cy="44" r="36"/></svg>
                 <span class="lr-label"><strong>T1</strong><small id="lr-st-1">IDLE</small></span>
               </button>
-              <button class="loop-ring-btn" id="loop-t2" data-ch="14" data-cc="81" title="Send CC 81 (Track 2 REC/PLAY)">
+              <button class="loop-ring-btn" id="hud-loop-t2" data-loop="2" data-midi-ch="14" data-midi-cc="81" data-midi-val="127">
                 <svg viewBox="0 0 88 88"><circle class="lr-bg" cx="44" cy="44" r="36"/><circle class="lr-arc t2" id="lr-arc-2" cx="44" cy="44" r="36"/></svg>
                 <span class="lr-label"><strong>T2</strong><small id="lr-st-2">IDLE</small></span>
               </button>
             </div>
-            <div class="loop-mini-grid">
-              <button class="mini-btn" data-midi-ch="14" data-midi-cc="84" data-midi-val="127">UNDO</button>
-              <button class="mini-btn" data-midi-ch="14" data-midi-cc="85" data-midi-val="127">ALL</button>
-              <button class="mini-btn" data-midi-ch="14" data-midi-cc="86" data-midi-val="127">FX</button>
-              <button class="mini-btn" data-midi-ch="14" data-midi-cc="87" data-midi-val="127">RHY</button>
+            <div class="hud-card-foot">
+              <button class="btn-sm" data-midi-ch="14" data-midi-cc="84" data-midi-val="127">UNDO</button>
+              <button class="btn-sm" data-midi-ch="14" data-midi-cc="85" data-midi-val="127">ALL</button>
+              <button class="btn-sm" data-midi-ch="14" data-midi-cc="86" data-midi-val="127">FX</button>
+              <button class="btn-sm" data-midi-ch="14" data-midi-cc="87" data-midi-val="127">RHY</button>
             </div>
           </article>
 
-          <article class="hud-node n-cyan" id="hud-fa08" data-inspect="roland-fa-08">
-            <div class="node-head">
-              <span class="node-title">ROLAND FA-08</span>
-              <span class="node-tag cyan">CH 7/8 · MIDI 1/2/10</span>
+          <article class="hud-card" data-inspect="roland-fa-08">
+            <div class="hud-card-head">
+              <h3>ROLAND PIANO (FA-08)</h3>
+              <span class="c-cyan-txt">CH 1 &middot; MIDI 1/2/10</span>
             </div>
-            <p class="node-sub">USB Driver = <code>GENERIC</code> · Sync = SLAVE · Mute Rx 3, 4, 14</p>
-            <div class="mini-steps" id="hud-fa-steps"></div>
+            <p class="hud-note">USB Driver = GENERIC &middot; Sync = SLAVE &middot; Mute Rx on Parts 3, 4, 14.</p>
+            <div id="hud-fa-steps" class="mini-steps"></div>
           </article>
 
-          <article class="hud-node n-magenta" id="hud-minilogue" data-inspect="korg-minilogue">
-            <div class="node-head">
-              <span class="node-title">KORG MINILOGUE</span>
-              <span class="node-tag magenta">CH 4 · MIDI 3</span>
+          <article class="hud-card" data-inspect="korg-minilogue">
+            <div class="hud-card-head">
+              <h3>KORG MINILOGUE</h3>
+              <span class="c-magenta-txt">CH 3 &middot; MIDI 3</span>
             </div>
-            <svg id="minilogue-scope" class="scope-svg" viewBox="0 0 220 42" aria-label="Live filter waveform preview"></svg>
+            <svg id="hud-ml-scope" class="scope-svg" viewBox="0 0 260 40"></svg>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- ==================== VIEW 2: PATCH (CONCEPT A — FULL MODULAR COLORED-CABLE RACK) ==================== -->
+    <!-- ==================== VIEW 3: PATCH (ROUTING SCHEMATIC) ==================== -->
     <section id="view-patch" class="view" role="tabpanel">
       <div class="patch-toolbar">
         <div class="cable-filters" id="cable-filters">
-          <span class="label">CABLES:</span>
+          <span class="mini-lbl mono">SIGNAL BUS:</span>
           <button class="cf-btn active" data-cable="all">ALL</button>
-          <button class="cf-btn c-cyan" data-cable="midi"><i class="swatch"></i>MIDI CLOCK</button>
-          <button class="cf-btn c-amber" data-cable="sub"><i class="swatch"></i>SUB LOOPER</button>
-          <button class="cf-btn c-emerald" data-cable="aux"><i class="swatch"></i>AUX 1 PEDALS</button>
-          <button class="cf-btn c-magenta" data-cable="cc"><i class="swatch"></i>CC / AUTO</button>
-          <button class="cf-btn c-silver" data-cable="audio"><i class="swatch"></i>DIRECT AUDIO</button>
+          <button class="cf-btn" data-cable="midi"><i class="swatch" style="background:#1ca3d8"></i>MIDI CLOCK</button>
+          <button class="cf-btn" data-cable="sub"><i class="swatch" style="background:#d9a520"></i>SUB LOOPER</button>
+          <button class="cf-btn" data-cable="aux"><i class="swatch" style="background:#18a974"></i>AUX 1 PEDALS</button>
+          <button class="cf-btn" data-cable="cc"><i class="swatch" style="background:#d4488b"></i>CC / AUTO</button>
+          <button class="cf-btn" data-cable="audio"><i class="swatch" style="background:#9aa3b2"></i>DIRECT AUDIO</button>
         </div>
-        <button id="btn-collapse-hud" class="mini-btn">← BACK TO HUD</button>
+        <button id="btn-patch-to-session" class="btn-util">BACK TO SESSION</button>
       </div>
 
       <div class="patchbay-canvas" id="patchbay-canvas">
         <svg id="patch-cables" class="cable-layer" aria-hidden="true"></svg>
 
-        <!-- LEFT RACK COLUMN -->
         <div class="rack-col">
-          <article class="rack-mod n-cyan" id="mod-fa08" data-inspect="roland-fa-08">
-            <header class="mod-head"><span>ROLAND FA-08</span><small>WORKSTATION · CH 7/8</small></header>
+          <article class="rack-mod" data-inspect="roland-fa-08">
+            <header class="mod-head"><span>ROLAND PIANO (FA-08)</span><small>CH 1</small></header>
             <div class="fa-pad-matrix" id="patch-fa-pads"></div>
-            <div class="mod-meta mono">USB GENERIC · SYNC SLAVE · CH 1 / 2 / 10</div>
+            <div class="mod-meta mono">USB GENERIC &middot; SYNC SLAVE &middot; CH 1/2/10</div>
             <div class="jack-row">
-              <span class="jack out c-magenta" id="jk-fa-cc">CC</span>
-              <span class="jack out c-cyan" id="jk-fa-midi">MIDI</span>
-              <span class="jack out c-silver" id="jk-fa-aud">L/R</span>
+              <span class="jack c-magenta" id="jk-fa-cc">CC</span>
+              <span class="jack c-cyan" id="jk-fa-midi">MIDI</span>
+              <span class="jack c-silver" id="jk-fa-aud">OUT</span>
             </div>
           </article>
 
-          <article class="rack-mod n-magenta" id="mod-minilogue" data-inspect="korg-minilogue">
-            <header class="mod-head"><span>KORG MINILOGUE</span><small>4-VOICE ANALOG · CH 4</small></header>
-            <svg id="patch-scope" class="scope-svg tall" viewBox="0 0 260 54"></svg>
-            <div class="mod-meta mono">CLOCK: AUTO (USB) · MIDI CH 3 · PC 0–99</div>
+          <article class="rack-mod" data-inspect="casio-tonebank">
+            <header class="mod-head"><span>CASIO KEYBOARD</span><small>CH 2</small></header>
+            <div class="casio-lcd mono">BANK 00&ndash;99 &middot; A4=442 Hz CHECK</div>
             <div class="jack-row">
-              <span class="jack in c-cyan" id="jk-ml-midi">MIDI</span>
-              <span class="jack in c-magenta" id="jk-ml-cc">CC</span>
-              <span class="jack out c-silver" id="jk-ml-aud">OUT</span>
+              <span class="jack c-cyan" id="jk-cs-midi">DIN</span>
+              <span class="jack c-silver" id="jk-cs-aud">OUT</span>
             </div>
           </article>
 
-          <article class="rack-mod n-lime" id="mod-casio" data-inspect="casio-tonebank">
-            <header class="mod-head"><span>CASIO TONEBANK</span><small>PCM 465 · CH 5</small></header>
-            <div class="casio-lcd mono">BANK 00-99 · A4=442Hz CHECK</div>
+          <article class="rack-mod" data-inspect="korg-minilogue">
+            <header class="mod-head"><span>KORG MINILOGUE</span><small>CH 3</small></header>
+            <svg id="patch-ml-scope" class="scope-svg" viewBox="0 0 260 44"></svg>
+            <div class="mod-meta mono">CLOCK AUTO (USB) &middot; CH 3 &middot; PC 0&ndash;99</div>
             <div class="jack-row">
-              <span class="jack in c-cyan" id="jk-cs-midi">DIN</span>
-              <span class="jack out c-silver" id="jk-cs-aud">OUT</span>
+              <span class="jack c-cyan" id="jk-ml-midi">MIDI</span>
+              <span class="jack c-magenta" id="jk-ml-cc">CC</span>
+              <span class="jack c-silver" id="jk-ml-aud">OUT</span>
             </div>
           </article>
         </div>
 
-        <!-- CENTER RACK COLUMN -->
         <div class="rack-col center">
-          <article class="rack-mod mixer-mod n-silver" id="mod-model12" data-inspect="tascam-model-12">
+          <article class="rack-mod" data-inspect="tascam-model-12">
             <header class="mod-head">
               <span>TASCAM MODEL 12</span>
-              <small>24-BIT / 48 kHz · MCU · PRE COMP · +48V OFF</small>
+              <small>48 kHz &middot; LIVE MODE (NOT MCU) &middot; PRE-COMP &middot; +48V OFF</small>
             </header>
-            <div class="mixer-strips" id="patch-mixer-strips"></div>
-            <div class="mixer-jacks">
-              <span class="jack in c-silver" id="jk-m12-mic1">CH1</span>
-              <span class="jack in c-silver" id="jk-m12-mic2">CH2</span>
-              <span class="jack in c-silver" id="jk-m12-ml">CH4</span>
-              <span class="jack in c-silver" id="jk-m12-cs">CH5</span>
-              <span class="jack in c-emerald" id="jk-m12-ch6">CH6</span>
-              <span class="jack in c-silver" id="jk-m12-fa">7/8</span>
-              <span class="jack in c-amber" id="jk-m12-910">9/10</span>
-              <span class="jack out c-emerald" id="jk-m12-aux1">AUX1</span>
-              <span class="jack out c-amber" id="jk-m12-sub">SUB</span>
-              <span class="jack out c-cyan" id="jk-m12-din">DIN</span>
+            <div id="patch-mixer-strips" class="patch-strips"></div>
+            <div class="jack-row">
+              <span class="jack c-silver" id="jk-m12-ch1">CH1</span>
+              <span class="jack c-silver" id="jk-m12-ch2">CH2</span>
+              <span class="jack c-silver" id="jk-m12-ch3">CH3</span>
+              <span class="jack c-silver" id="jk-m12-ch4">CH4</span>
+              <span class="jack c-silver" id="jk-m12-ch5">CH5</span>
+              <span class="jack c-silver" id="jk-m12-ch6">CH6</span>
+              <span class="jack c-silver" id="jk-m12-ch7">CH7</span>
+              <span class="jack c-emerald" id="jk-m12-910">9/10</span>
+              <span class="jack c-emerald" id="jk-m12-aux1">AUX1</span>
+              <span class="jack c-amber" id="jk-m12-sub">SUB</span>
+              <span class="jack c-cyan" id="jk-m12-din">DIN</span>
             </div>
           </article>
 
-          <article class="rack-mod n-cyan" id="mod-ableton" data-inspect="ableton-live">
-            <header class="mod-head"><span>ABLETON LIVE</span><small>M1 MAC MINI · MASTER CLOCK · OSC 11000</small></header>
+          <article class="rack-mod" data-inspect="ableton-live">
+            <header class="mod-head"><span>ABLETON LIVE</span><small>M1 IMAC &middot; MASTER CLOCK &middot; UDP 11000/11001</small></header>
             <div class="ableton-row">
-              <span class="link-badge">LINK · MASTER</span>
-              <span class="mono" id="patch-bpm-badge">130.00 BPM · 4/4</span>
-              <span class="mono muted">UDP 11000/11001</span>
+              <span class="status-tag live">CLOCK MASTER</span>
+              <span id="patch-bpm-badge" class="mono">130.00 BPM &middot; 4/4</span>
+              <span class="mono muted small">DIRECT USB-C TO MODEL 12</span>
             </div>
             <div class="jack-row">
-              <span class="jack out c-cyan" id="jk-ab-clk">CLK</span>
-              <span class="jack out c-magenta" id="jk-ab-cc">CC</span>
-              <span class="jack in c-cyan" id="jk-ab-usb">USB</span>
+              <span class="jack c-cyan" id="jk-ab-clk">CLK</span>
+              <span class="jack c-magenta" id="jk-ab-cc">CC</span>
+              <span class="jack c-cyan" id="jk-ab-usb">USB</span>
             </div>
           </article>
         </div>
 
-        <!-- RIGHT RACK COLUMN -->
         <div class="rack-col">
-          <article class="rack-mod n-amber" id="mod-rc500" data-inspect="boss-rc-500">
-            <header class="mod-head"><span>BOSS RC-500</span><small>GLOBAL LOOPER · MIDI 14</small></header>
-            <div class="mod-meta mono">SYNC: USB · CLOCK OUT: OFF · OMNI: OFF · INST IN NS</div>
-            <div class="loop-mini-grid">
-              <button class="mini-btn" data-midi-ch="14" data-midi-cc="80" data-midi-val="127">T1 REC</button>
-              <button class="mini-btn" data-midi-ch="14" data-midi-cc="81" data-midi-val="127">T2 REC</button>
-              <button class="mini-btn" data-midi-ch="14" data-midi-cc="84" data-midi-val="127">UNDO</button>
-              <button class="mini-btn" data-midi-ch="14" data-midi-cc="86" data-midi-val="127">FX</button>
-            </div>
+          <article class="rack-mod" data-inspect="boss-rc-500">
+            <header class="mod-head"><span>BOSS RC-500</span><small>CH 9/10 &middot; MIDI 14</small></header>
+            <div class="mod-meta mono">SYNC USB &middot; CLOCK OUT OFF &middot; OMNI OFF &middot; CH 9/10 SUB OFF</div>
             <div class="jack-row">
-              <span class="jack in c-amber" id="jk-rc-in">IN L/R</span>
-              <span class="jack in c-cyan" id="jk-rc-midi">USB</span>
-              <span class="jack out c-amber" id="jk-rc-out">OUT</span>
+              <span class="jack c-amber" id="jk-rc-in">IN L/R</span>
+              <span class="jack c-cyan" id="jk-rc-midi">USB</span>
+              <span class="jack c-amber" id="jk-rc-out">OUT</span>
             </div>
           </article>
 
-          <article class="rack-mod n-emerald" id="mod-pedals" data-inspect="aux1-pedals">
-            <header class="mod-head"><span>AUX 1 PEDAL BUS</span><small>EXTERNAL GLOBAL FX</small></header>
-            <div class="mod-meta mono">POST FADER · MASTER ~9-10 O'CLOCK · AUX 2 FREE</div>
-            <div class="warn-strip mono">CH 6 AUX 1 = 0 · NO FIGURE-8 WITH CH 9/10</div>
+          <article class="rack-mod" data-inspect="aux1-pedals">
+            <header class="mod-head"><span>FX SEND / PEDAL BUS</span><small>AUX 1 &rarr; CH 9/10</small></header>
+            <div class="mod-meta mono">POST FADER &middot; MASTER 9&ndash;10 O&rsquo;CLOCK &middot; AUX 2 FREE</div>
+            <div class="warn-bar mono">CH 9/10 AUX 1 = 0 &amp; SUB = OFF</div>
             <div class="jack-row">
-              <span class="jack in c-emerald" id="jk-pd-in">SEND</span>
-              <span class="jack out c-emerald" id="jk-pd-out">RET</span>
+              <span class="jack c-emerald" id="jk-pd-in">SEND</span>
+              <span class="jack c-emerald" id="jk-pd-out">RET</span>
             </div>
           </article>
 
-          <article class="rack-mod n-coral" id="mod-mics" data-inspect="shure-mics">
-            <header class="mod-head"><span>SHURE SM58 / SM57</span><small>3-MIC ISOLATED LAYOUT</small></header>
-            <div class="mic-grid-mod mono">
-              <div><strong>MIC 1 · SM58</strong><span>CH 1 · LOW CUT</span></div>
-              <div><strong>MIC 2 · SM57</strong><span>CH 2 · AMP/DRUM</span></div>
-              <div><strong>MIC 3 · USB</strong><span>MAC ONLY · PTT</span></div>
+          <article class="rack-mod" data-inspect="shure-mics">
+            <header class="mod-head"><span>SHURE MICS (CH 6 &amp; 7)</span><small>3-MIC ISOLATION</small></header>
+            <div class="mic-tri mono">
+              <div><strong>MIC 1 &middot; SM58</strong><span>CH 6 &middot; LOW CUT</span></div>
+              <div><strong>MIC 2 &middot; SM57</strong><span>CH 7 &middot; AMP/DRUM</span></div>
+              <div><strong>MIC 3 &middot; MAC</strong><span>ISOLATED PTT</span></div>
             </div>
             <div class="jack-row">
-              <span class="safe-tag">48V OFF</span>
-              <span class="jack out c-silver" id="jk-mc-1">1</span>
-              <span class="jack out c-silver" id="jk-mc-2">2</span>
+              <span class="safety-lock">+48V OFF</span>
+              <span class="jack c-silver" id="jk-mc-1">1</span>
+              <span class="jack c-silver" id="jk-mc-2">2</span>
             </div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- ==================== VIEW 3: DOCS (929-CHUNK SEARCH + OPENCLAW + TROUBLESHOOTER) ==================== -->
-    <section id="view-docs" class="view" role="tabpanel">
-      <div class="docs-grid">
-        <div class="docs-main">
+    <!-- ==================== VIEW 4: MANUALS (929-CHUNK SEARCH + ADVISOR + CHECKLISTS) ==================== -->
+    <section id="view-manuals" class="view" role="tabpanel">
+      <div class="manuals-grid">
+        <div>
           <div class="panel-box">
             <div class="box-head">
               <h2>Technical Reference &amp; Signal-Chain Advisor</h2>
               <div class="row-tight">
-                <span id="ask-model-badge" class="tag-pill cyan">OpenClaw · Gemini Helium</span>
-                <span id="ask-scope-badge" class="tag-pill">Scope: All Gear</span>
+                <span id="ask-model-badge" class="tag-pill">OpenClaw &middot; Gemini Helium</span>
+                <span id="ask-scope-badge" class="tag-pill">All Gear</span>
                 <span id="ask-provider-badge" class="tag-pill ok hidden"></span>
               </div>
             </div>
-            <div class="mode-row">
+            <div class="chip-row">
               <button class="chip ask-mode active" data-mode="search">Search</button>
               <button class="chip ask-mode" data-mode="troubleshoot">Troubleshoot</button>
               <button class="chip ask-mode" data-mode="experiment">Experiment</button>
@@ -330,9 +500,9 @@
             </div>
             <div class="bar-row">
               <input id="ask-input" type="text" placeholder="Ask about routing, MIDI CC, gain staging, feedback safety…" />
-              <button id="btn-ask-run" class="btn-solid">Query</button>
+              <button id="btn-ask-run" class="btn-primary">QUERY</button>
             </div>
-            <div id="ask-offline-hint" class="warn-strip mono hidden">Start local bridge: <code>python3 -m bridge.server</code></div>
+            <div id="ask-offline-hint" class="warn-bar mono hidden">Bridge offline &mdash; run <code>python3 -m bridge.server</code></div>
             <div id="ask-result" class="ask-result hidden">
               <div id="ask-warnings"></div>
               <div id="ask-answer" class="ask-answer"></div>
@@ -342,11 +512,11 @@
 
           <div class="panel-box">
             <div class="box-head">
-              <h2>Indexed Manuals <span id="index-status" class="mono muted">loading…</span></h2>
+              <h2>Indexed Manuals <span id="index-status" class="mono muted small">loading…</span></h2>
               <label class="toggle"><input id="quick-only" type="checkbox" /><span>Quick Refs only</span></label>
             </div>
             <div class="bar-row">
-              <input id="search-input" type="search" placeholder="Instant search (SUB OUTPUT, SYNC CLOCK, CC 43, 442 Hz, GAIN BOOST)…" />
+              <input id="search-input" type="search" placeholder="Search manuals (SUB OUTPUT, SYNC CLOCK, CC 43, 442 Hz, GAIN BOOST)…" />
             </div>
             <div id="device-filters" class="chip-row"></div>
             <div id="search-meta" class="mono muted small"></div>
@@ -354,7 +524,7 @@
           </div>
         </div>
 
-        <aside class="docs-side">
+        <aside>
           <div class="panel-box">
             <div class="box-head"><h2>Signal-Chain Checklists</h2></div>
             <div id="troubleshooting-list" class="accordion-list"></div>
@@ -366,131 +536,102 @@
         </aside>
       </div>
     </section>
-
-    <!-- ==================== VIEW 4: MIC (ISOLATED 3RD MIC + HANDS-FREE + DRUM RACK) ==================== -->
-    <section id="view-mic" class="view" role="tabpanel">
-      <div class="mic-layout">
-        <div class="panel-box">
-          <div class="box-head">
-            <h2>Isolated 3rd Mic · Hands-Free &amp; PTT</h2>
-            <div class="row-tight">
-              <span id="ptt-stt-badge" class="tag-pill">STT: checking…</span>
-              <span id="handsfree-state" class="tag-pill">IDLE</span>
-            </div>
-          </div>
-          <p class="node-sub">
-            2 dynamic mics go to Model 12 (<code>CH 1/2</code>, <code>+48V OFF</code>). Route a <strong>3rd mic directly to the Mac Mini</strong> (USB mic or Scarlett/MVX2U). Audio never leaks to speakers (<code>0.0</code> silent gain sink, <code>autoGainControl: false</code>).
-          </p>
-          <div class="bar-row">
-            <select id="ptt-device-select" aria-label="Select command microphone"></select>
-            <button id="btn-refresh-mics" class="mini-btn">Refresh</button>
-          </div>
-          <div id="ptt-device-warning" class="warn-strip mono hidden">
-            Warning: Do not select Model 12 as the hands-free command mic — pick your isolated USB interface / mic.
-          </div>
-
-          <div class="meter-row">
-            <div class="meter-head mono">
-              <span>CLOSE-TALK RMS GATE</span>
-              <span>Live: <strong id="rms-readout">-60.0 dBFS</strong> · Gate: <strong id="ptt-threshold-val">-26 dBFS</strong></span>
-            </div>
-            <div class="rms-track">
-              <div id="rms-meter-fill" class="rms-fill"></div>
-              <div id="rms-threshold-marker" class="rms-marker"></div>
-            </div>
-            <input id="ptt-threshold" type="range" min="-50" max="-10" value="-26" step="1" />
-          </div>
-
-          <div class="mic-btn-row">
-            <button id="btn-handsfree-toggle" class="btn-solid">Arm Hands-Free Live Mic</button>
-            <button id="btn-ptt-hold" class="btn-ptt">Hold to Talk (PTT)</button>
-            <label class="toggle"><input id="voice-exec-osc" type="checkbox" checked /><span>Send OSC</span></label>
-          </div>
-          <div class="mono muted small">Wake word for hands-free mode: <code>"studio"</code> (e.g., <em>"studio, start up a project in 130 bpm"</em>)</div>
-
-          <div class="bar-row" style="margin-top:12px;">
-            <input id="voice-input" type="text" value="studio, start up a project in 130 bpm and prime the instruments to record" />
-            <button id="btn-voice-parse" class="mini-btn">Run</button>
-          </div>
-          <div id="voice-summary-bar" class="summary-line mono">Ready.</div>
-          <div id="voice-packets" class="packet-grid"></div>
-        </div>
-
-        <div class="panel-box">
-          <div class="box-head">
-            <h2>Beatbox / Doumbek → Drum Rack</h2>
-            <div class="row-tight">
-              <button id="btn-drum-demo" class="btn-solid">Demo Beat (130 BPM)</button>
-              <button id="btn-drum-record" class="mini-btn">Rec 2 Bars</button>
-            </div>
-          </div>
-          <div class="drum-opts mono">
-            <label>BPM <input id="drum-bpm" type="number" min="40" max="260" value="130" /></label>
-            <label>Bars <input id="drum-bars" type="number" min="1" max="8" value="2" /></label>
-            <label>Track <input id="drum-track" type="number" min="0" max="32" value="8" /></label>
-            <label>Slot <input id="drum-slot" type="number" min="0" max="64" value="0" /></label>
-          </div>
-          <div id="drum-meta" class="mono muted small" style="margin:8px 0;">Hit Demo Beat or record 2 bars of beatbox/doumbek to quantize Kick (36), Snare (38), and Hat (42).</div>
-          <div id="drum-grid" class="drum-grid"></div>
-
-          <div class="box-head" style="margin-top:18px;">
-            <h3>Live MIDI Ports &amp; CC Pads</h3>
-            <button id="btn-midi-connect" class="mini-btn">Connect Web MIDI</button>
-          </div>
-          <select id="midi-out-select" style="width:100%;margin-bottom:8px;"><option value="">No MIDI Output selected</option></select>
-          <div class="midi-ports-mini mono">
-            <span>IN: <span id="midi-in-count">0</span></span>
-            <span>OUT: <span id="midi-out-count">0</span></span>
-            <span id="midi-status-txt" class="muted">Idle</span>
-          </div>
-          <div id="rc500-pads" class="pad-grid" style="margin-top:10px;"></div>
-        </div>
-      </div>
-    </section>
   </main>
 
-  <!-- ==================== PERSISTENT ABLETON-STYLE BOTTOM DOCK ==================== -->
-  <footer class="bottom-dock">
-    <div class="dock-block activity">
-      <div class="dock-label">MIDI ACTIVITY</div>
-      <div class="activity-bars" id="activity-bars"></div>
+  <!-- Slide-Over Audio / Voice / MIDI I/O Drawer -->
+  <div id="io-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="io-drawer" class="io-drawer hidden" aria-label="Audio, voice, and MIDI setup">
+    <div class="drawer-head">
+      <div>
+        <h2>AUDIO &middot; VOICE &middot; MIDI I/O</h2>
+        <span class="mono muted small">Dedicated 3rd command mic &amp; Web MIDI ports</span>
+      </div>
+      <button id="btn-close-io" class="btn-sm">ESC</button>
     </div>
 
-    <div class="dock-block knobs">
-      <div class="knob-unit" data-ch="3" data-cc="43" data-val="90" data-color="#00e5ff">
-        <svg viewBox="0 0 48 48" class="knob-svg"></svg>
-        <div class="knob-meta"><span>CUTOFF</span><strong id="kv-43">90</strong></div>
+    <div class="drawer-section">
+      <div class="sec-head">
+        <h3>Command Microphone</h3>
+        <span id="ptt-stt-badge" class="tag-pill">STT: checking</span>
       </div>
-      <div class="knob-unit" data-ch="3" data-cc="44" data-val="24" data-color="#00e5ff">
-        <svg viewBox="0 0 48 48" class="knob-svg"></svg>
-        <div class="knob-meta"><span>RESO</span><strong id="kv-44">24</strong></div>
+      <p class="drawer-note">Pick an isolated USB mic or built-in iMac mic. Never route through Model 12 or studio monitors.</p>
+      <div class="bar-row">
+        <select id="ptt-device-select" aria-label="Select command microphone"></select>
+        <button id="btn-refresh-mics" class="btn-sm">REFRESH</button>
       </div>
-      <div class="knob-unit" data-ch="3" data-cc="24" data-val="40" data-color="#ff2e97">
-        <svg viewBox="0 0 48 48" class="knob-svg"></svg>
-        <div class="knob-meta"><span>LFO</span><strong id="kv-24">40</strong></div>
+      <div id="ptt-device-warning" class="warn-bar mono hidden">
+        Warning: Model 12 selected as command mic &mdash; switch to an isolated mic.
       </div>
-      <div class="knob-unit" data-ch="3" data-cc="30" data-val="64" data-color="#ff2e97">
-        <svg viewBox="0 0 48 48" class="knob-svg"></svg>
-        <div class="knob-meta"><span>DELAY</span><strong id="kv-30">64</strong></div>
+      <div class="meter-row">
+        <div class="meter-head mono">
+          <span>RMS GATE</span>
+          <span>Live <strong id="rms-readout">-60.0 dBFS</strong> &middot; Gate <strong id="ptt-threshold-val">-26 dBFS</strong></span>
+        </div>
+        <div class="rms-track">
+          <div id="rms-meter-fill" class="rms-fill"></div>
+          <div id="rms-threshold-marker" class="rms-marker"></div>
+        </div>
+        <input id="ptt-threshold" type="range" min="-50" max="-10" value="-26" step="1" />
       </div>
+      <div class="drawer-btn-row">
+        <button id="btn-handsfree-toggle" class="btn-util">ARM HANDS-FREE</button>
+        <button id="btn-ptt-hold" class="btn-sm ptt-hold">HOLD TO TALK</button>
+        <span id="handsfree-state" class="tag-pill">IDLE</span>
+      </div>
+      <label class="toggle" style="margin-top:8px;"><input id="voice-exec-osc" type="checkbox" checked /><span>Dispatch live OSC to Ableton</span></label>
     </div>
 
-    <div class="dock-block monitor">
-      <div class="dock-label"><span>LIVE MONITOR</span><i class="led green"></i></div>
-      <pre id="midi-log" class="dock-log">READY · Connect Web MIDI or click a pad/dial</pre>
+    <div class="drawer-section">
+      <div class="sec-head"><h3>Voice Command Lab</h3></div>
+      <div class="bar-row">
+        <input id="voice-input" type="text" value="studio, start up a project in 130 bpm and prime the instruments to record" />
+        <button id="btn-voice-parse" class="btn-sm accent">RUN</button>
+      </div>
+      <div id="voice-summary-bar" class="summary-line mono">Ready.</div>
+      <div id="voice-packets" class="packet-grid"></div>
+    </div>
+
+    <div class="drawer-section">
+      <div class="sec-head">
+        <h3>Web MIDI Ports</h3>
+        <button id="btn-midi-connect" class="btn-sm accent">CONNECT</button>
+      </div>
+      <select id="midi-out-select" class="full-select" aria-label="MIDI Output Port">
+        <option value="">No MIDI Output selected</option>
+      </select>
+      <div class="midi-ports-meta mono">
+        <span>IN: <strong id="midi-in-count">0</strong></span>
+        <span>OUT: <strong id="midi-out-count">0</strong></span>
+        <span id="midi-status-txt" class="muted">Idle (Chrome / Edge / Arc)</span>
+      </div>
+      <div id="rc500-pads" class="pad-grid"></div>
+    </div>
+  </aside>
+
+  <!-- Slim Persistent Status / MIDI / OSC Wire Footer -->
+  <footer class="status-bar">
+    <div class="sb-left">
+      <span class="sb-label">WIRE</span>
+      <div id="toast-line" class="sb-toast mono">Ready. Press ⌘K for commands or hold V for push-to-talk.</div>
+    </div>
+    <div class="sb-mid">
+      <div id="activity-bars" class="activity-bars" aria-hidden="true"></div>
+    </div>
+    <div class="sb-right">
+      <pre id="midi-log" class="sb-log">MIDI IDLE &middot; Click MIDI to connect USB-MIDI hardware</pre>
     </div>
   </footer>
 
-  <!-- Slide-over Quick Inspector / Manual Modal -->
+  <!-- Manual Chunk Reader Modal -->
   <dialog id="chunk-dialog" class="modal">
     <div class="modal-inner">
       <div class="box-head">
         <div>
-          <span id="modal-device" class="tag-pill cyan"></span>
+          <span id="modal-device" class="tag-pill"></span>
           <h2 id="modal-title" style="margin-top:6px;"></h2>
           <p id="modal-meta" class="mono muted small"></p>
         </div>
-        <button id="modal-close" class="mini-btn">ESC · Close</button>
+        <button id="modal-close" class="btn-sm">ESC</button>
       </div>
       <pre id="modal-body" class="modal-body"></pre>
     </div>

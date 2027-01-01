@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 import re
 from typing import Any
 
@@ -15,55 +16,55 @@ DEFAULT_WAKE_WORDS: tuple[str, ...] = (
     "computer",
 )
 
-# 0-indexed tracks in StudioRig_Template.als matching docs/signal-chain.md
+# 0-indexed tracks in StudioRig_Template.als matching Adam's TASCAM Model 12 channel map
 TRACK_MAP: dict[int, dict[str, Any]] = {
     0: {
-        "name": "Ch 1 — Mic 1 / Vocals (Shure SM58)",
+        "name": "Ch 1 — Roland Piano (FA-08)",
         "channel": "Ch 1",
         "instrument": True,
-        "aliases": ("mic 1", "mic1", "vocal mic", "sm58", "vocals", "vocal", "voice", "mic", "microphone", "ch 1", "ch1", "channel 1", "track 1"),
+        "aliases": ("roland piano", "fa-08", "fa08", "roland", "workstation", "piano", "keys", "ch 1", "ch1", "channel 1", "track 1"),
     },
     1: {
-        "name": "Ch 2 — Electric Guitar / Mic 2 (SM57 / Amp / Doumbek)",
+        "name": "Ch 2 — Casio Keyboard (ToneBank)",
         "channel": "Ch 2",
         "instrument": True,
-        "aliases": ("mic 2", "mic2", "amp mic", "electric guitar", "guitar", "gtr", "sm57", "doumbek", "amp", "ch 2", "ch2", "channel 2", "track 2"),
+        "aliases": ("casio keyboard", "tonebank", "casio", "keyboard", "ct-650", "ct-660", "ct-655", "ct650", "ct660", "ct655", "ch 2", "ch2", "channel 2", "track 2"),
     },
     2: {
-        "name": "Ch 3 — Electric Bass",
+        "name": "Ch 3 — Korg minilogue",
         "channel": "Ch 3",
         "instrument": True,
-        "aliases": ("electric bass", "bass", "ch 3", "ch3", "channel 3", "track 3"),
+        "aliases": ("minilogue", "korg", "analog synth", "synth", "ch 3", "ch3", "channel 3", "track 3"),
     },
     3: {
-        "name": "Ch 4 — Korg minilogue",
+        "name": "Ch 4 — Electric Guitar",
         "channel": "Ch 4",
         "instrument": True,
-        "aliases": ("minilogue", "korg", "analog synth", "synth", "ch 4", "ch4", "channel 4", "track 4"),
+        "aliases": ("electric guitar", "guitar", "gtr", "ch 4", "ch4", "channel 4", "track 4"),
     },
     4: {
-        "name": "Ch 5 — Casio ToneBank CT-6xx",
+        "name": "Ch 5 — Electric Bass",
         "channel": "Ch 5",
         "instrument": True,
-        "aliases": ("tonebank", "casio", "ct-650", "ct-660", "ct-655", "ct650", "ct660", "ct655", "ch 5", "ch5", "channel 5", "track 5"),
+        "aliases": ("electric bass", "bass", "ch 5", "ch5", "channel 5", "track 5"),
     },
     5: {
-        "name": "Ch 6 — Global Pedal FX Return",
+        "name": "Ch 6 — Mic 1 (Shure SM58)",
         "channel": "Ch 6",
-        "instrument": False,
-        "aliases": ("fx return", "pedal return", "aux 1 return", "global pedals", "pedals", "pedal", "ch 6", "ch6", "channel 6", "track 6"),
+        "instrument": True,
+        "aliases": ("mic 1", "mic1", "vocal mic", "sm58", "vocals", "vocal", "voice", "mic", "microphone", "ch 6", "ch6", "channel 6", "track 6"),
     },
     6: {
-        "name": "Ch 7/8 — Roland FA-08",
-        "channel": "Ch 7/8",
+        "name": "Ch 7 — Mic 2 (Shure SM57 / Amp / Doumbek)",
+        "channel": "Ch 7",
         "instrument": True,
-        "aliases": ("fa-08", "fa08", "roland", "workstation", "keys", "piano", "ch 7/8", "ch 7", "ch 8", "channel 7", "track 7"),
+        "aliases": ("mic 2", "mic2", "second mic", "amp mic", "sm57", "doumbek", "ch 7/8", "ch 7", "ch7", "channel 7", "track 7"),
     },
     7: {
-        "name": "Ch 9/10 — BOSS RC-500 Loop Return",
+        "name": "Ch 9/10 — FX Send / Looper Return",
         "channel": "Ch 9/10",
         "instrument": False,
-        "aliases": ("loop return", "rc-500", "rc500", "looper", "ch 9/10", "ch 9", "ch 10", "channel 9", "track 8"),
+        "aliases": ("fx send", "fx return", "fx bus", "pedal return", "aux 1 return", "global pedals", "pedals", "pedal", "loop return", "rc-500", "rc500", "looper", "fx", "ch 9/10", "ch 9-10", "ch 9", "ch 10", "channel 9", "track 8"),
     },
     8: {
         "name": "MIDI Drum Rack (Beatbox / Doumbek)",
@@ -73,7 +74,7 @@ TRACK_MAP: dict[int, dict[str, Any]] = {
     },
 }
 
-DEFAULT_INSTRUMENT_TRACKS: tuple[int, ...] = (0, 1, 2, 3, 4, 6)
+DEFAULT_INSTRUMENT_TRACKS: tuple[int, ...] = (0, 1, 2, 3, 4, 5, 6)
 
 # BOSS RC-500 MIDI Channel 14 (1-indexed)
 RC500_CHANNEL = 14
@@ -133,6 +134,49 @@ _PRIME_SESSION_RE = re.compile(
 
 _DISARM_ALL_RE = re.compile(
     r"\b(?:disarm|unarm)\s+(?:all|every(?:thing|one)?)(?:\s+(?:tracks?|instruments?|channels?))?\b",
+    re.IGNORECASE,
+)
+
+_SETUP_TRACKS_RE = re.compile(
+    r"\b(?:initialize|init|build|create|set\s*up|setup|sync)\s+(?:the\s+|my\s+)?(?:studio|ableton|model\s*12)?\s*tracks?\b",
+    re.IGNORECASE,
+)
+
+_DUPLICATE_TRACK_RE = re.compile(
+    r"\b(?:duplicate|clone|double)\s+(?:the\s+|a\s+)?(.+?)(?:\s+(?:track|channel|layer))?\s*$"
+    r"|\b(?:add\s+(?:another|a\s+second|a\s+new)|new|second)\s+(.+?)\s+(?:track|layer|channel)\b"
+    r"|\badd\s+another\s+(.+?)\s*$",
+    re.IGNORECASE,
+)
+
+_SCENE_FIRE_RE = re.compile(
+    r"\b(?:fire|launch|trigger|play)\s+scene\s*(\d{1,2})\b",
+    re.IGNORECASE,
+)
+
+_STOP_ALL_CLIPS_RE = re.compile(
+    r"\bstop\s+all\s+clips\b",
+    re.IGNORECASE,
+)
+
+_SESSION_RECORD_RE = re.compile(
+    r"\b(?:trigger\s+)?session\s+(?:record|overdub)\b",
+    re.IGNORECASE,
+)
+
+_TAP_TEMPO_RE = re.compile(
+    r"\btap\s+tempo\b",
+    re.IGNORECASE,
+)
+
+_ARRANGEMENT_LOOP_RE = re.compile(
+    r"\b(?:arrangement\s+loop|loop\s+brace|loop\s+bracket)\s+(on|off)\b"
+    r"|\bturn\s+(on|off)\s+(?:the\s+)?(?:arrangement\s+loop|loop\s+brace|loop\s+bracket)\b",
+    re.IGNORECASE,
+)
+
+_MONITOR_MODE_RE = re.compile(
+    r"\b(?:input\s+)?monitor(?:ing)?\s+(in|auto|off)\b",
     re.IGNORECASE,
 )
 
@@ -239,20 +283,25 @@ def _strip_wake_word(text: str, wake_words: tuple[str, ...]) -> tuple[bool, str]
 
 
 def _detect_drum_capture_source(low: str) -> int:
-    """Resolve beatbox/doumbek input track: Track 1 (Ch 2) for mic 2/SM57/doumbek, else Track 0."""
-    if re.search(r"\b(?:mic\s*1|sm58|ch(?:annel)?\s*1)\b", low):
-        return 0
-    if re.search(r"\b(?:mic\s*2|sm57|amp\s+mic|doumbek|ch(?:annel)?\s*2)\b", low):
-        return 1
-    return 0
+    """Resolve beatbox/doumbek input track: Track 6 (Ch 7) for mic 2/SM57/doumbek, else Track 5 (Ch 6)."""
+    if re.search(r"\b(?:mic\s*1|sm58|ch(?:annel)?\s*6)\b", low):
+        return 5
+    if re.search(r"\b(?:mic\s*2|sm57|amp\s+mic|doumbek|ch(?:annel)?\s*7)\b", low):
+        return 6
+    return 5
 
 
 def parse_studio_command(
     utterance: str,
     require_wake_word: bool = False,
     wake_words: tuple[str, ...] = DEFAULT_WAKE_WORDS,
+    track_resolver: Callable[[int, int | None], list[int]] | None = None,
 ) -> dict[str, Any]:
     """Parse a natural-language studio command into deterministic OSC/MIDI/pipeline actions."""
+    def _resolve(bp_idx: int, layer: int | None = None) -> list[int]:
+        if track_resolver is None:
+            return [bp_idx]
+        return track_resolver(bp_idx, layer) or [bp_idx]
     raw_text = (utterance or "").strip()
     wake_word_detected, text = _strip_wake_word(raw_text, wake_words)
     low = text.lower()
@@ -317,7 +366,37 @@ def parse_studio_command(
             "and never delete tracks, clips, scenes, or projects."
         )
 
-    # --- 1. Tempo ---
+    # --- 1. Tempo / Tap Tempo / Setup Studio Tracks ---
+    if _SETUP_TRACKS_RE.search(low) and not _SAFETY_BLOCK_DELETE_RE.search(low):
+        _add_unique_intent(intents, "setup_studio_tracks")
+        pipeline_actions.append(
+            {
+                "action": "setup_studio_tracks",
+                "params": {"preset": "full_band"},
+                "label": "Initialize & route 9 Model 12 + MIDI tracks in Ableton Live",
+            }
+        )
+
+    dup_match = _DUPLICATE_TRACK_RE.search(low)
+    if dup_match and not _SAFETY_BLOCK_DELETE_RE.search(low):
+        dup_target = next((g for g in dup_match.groups() if g), "")
+        dup_clean = _strip_looper_track_phrases(dup_target)
+        dup_indices = _match_track_indices(dup_clean)
+        if dup_indices:
+            bp_idx = dup_indices[0]
+            _add_unique_intent(intents, "duplicate_track")
+            pipeline_actions.append(
+                {
+                    "action": "duplicate_track",
+                    "params": {"blueprint_index": bp_idx},
+                    "label": f"Duplicate {TRACK_MAP[bp_idx]['name']} layer",
+                }
+            )
+
+    if _TAP_TEMPO_RE.search(low):
+        _add_unique_intent(intents, "tap_tempo")
+        _add_osc(osc_actions, "/live/song/tap_tempo", [], "Tap tempo")
+
     tempo_match = _TEMPO_RE.search(low)
     if tempo_match:
         raw_bpm = next(g for g in tempo_match.groups() if g is not None)
@@ -335,34 +414,46 @@ def parse_studio_command(
         bars = max(1, min(16, bars))
         source_track = _detect_drum_capture_source(low)
         source_channel = source_track + 1
-        source_label = "Ch 2 SM57/Doumbek" if source_track == 1 else "Ch 1 SM58 Mic"
+        source_label = "Ch 7 Mic 2 / SM57" if source_track == 6 else "Ch 6 Mic 1 / SM58"
+        resolved_source = _resolve(source_track, 1)[0]
+        resolved_target = _resolve(8, 1)[0]
         _add_unique_intent(intents, "capture_drum_beat")
-        _add_osc(osc_actions, "/live/track/set/arm", [source_track, 1], f"Arm Track {source_track} ({source_label})")
+        _add_osc(osc_actions, "/live/track/set/arm", [resolved_source, 1], f"Arm Track {resolved_source} ({source_label})")
         _add_osc(osc_actions, "/live/song/set/metronome", [1], "Turn metronome ON")
         pipeline_actions.append(
             {
                 "action": "capture_drum_beat",
                 "params": {
                     "bars": bars,
-                    "source_track": source_track,
+                    "source_track": resolved_source,
                     "source_channel": source_channel,
-                    "target_track": 8,
+                    "target_track": resolved_target,
                     "clip_slot": 0,
                 },
-                "label": f"Capture {bars}-bar beatbox/doumbek on {source_label} -> Drum Rack Track 9",
+                "label": f"Capture {bars}-bar beatbox/doumbek on {source_label} -> Drum Rack Track {resolved_target + 1}",
             }
         )
 
     # --- 3. Disarm All vs Prime / Arm All Instruments ---
     if _DISARM_ALL_RE.search(low):
         _add_unique_intent(intents, "disarm_all")
+        seen_disarm: set[int] = set()
         for idx in sorted(TRACK_MAP.keys()):
-            _add_osc(osc_actions, "/live/track/set/arm", [idx, 0], f"Disarm Track {idx} ({TRACK_MAP[idx]['name']})")
+            for r_idx in _resolve(idx):
+                if r_idx in seen_disarm:
+                    continue
+                seen_disarm.add(r_idx)
+                _add_osc(osc_actions, "/live/track/set/arm", [r_idx, 0], f"Disarm Track {r_idx} ({TRACK_MAP[idx]['name']})")
     elif _PRIME_SESSION_RE.search(low):
         _add_unique_intent(intents, "prime_instruments")
         _add_osc(osc_actions, "/live/song/set/metronome", [1], "Turn metronome ON")
+        seen_prime: set[int] = set()
         for idx in DEFAULT_INSTRUMENT_TRACKS:
-            _add_osc(osc_actions, "/live/track/set/arm", [idx, 1], f"Arm Track {idx} ({TRACK_MAP[idx]['name']})")
+            for r_idx in _resolve(idx):
+                if r_idx in seen_prime:
+                    continue
+                seen_prime.add(r_idx)
+                _add_osc(osc_actions, "/live/track/set/arm", [r_idx, 1], f"Arm Track {r_idx} ({TRACK_MAP[idx]['name']})")
         _add_midi(
             midi_actions,
             "BOSS RC-500",
@@ -373,8 +464,8 @@ def parse_studio_command(
             "Recall BOSS RC-500 Memory 01 (PC 0 on Ch 14)",
         )
         safety_notes.append(
-            "Left Track 5 (Global Pedal FX Return) and Track 7 (RC-500 Loop Return) unarmed "
-            "to avoid empty bus noise; arm them explicitly when printing wet FX or loops."
+            "Left Track 7 (Ch 9/10 FX Send) unarmed to avoid empty bus noise; "
+            "arm it explicitly when printing wet FX or loops."
         )
 
     # --- 4. BOSS RC-500 Voice Control (MIDI Ch 14) ---
@@ -575,19 +666,64 @@ def parse_studio_command(
 
             intent_verb, osc_prop, osc_val = verb_spec
             track_indices = _match_track_indices(clause)
+            layer_match = re.search(r"\b(?:layer|copy)\s*(\d+)\b", clause)
+            layer_num = int(layer_match.group(1)) if layer_match else None
             for idx in track_indices:
-                if (osc_prop, idx) in seen_track_ops:
-                    continue
-                seen_track_ops.add((osc_prop, idx))
-                _add_unique_intent(intents, f"{intent_verb}_track")
-                _add_osc(
-                    osc_actions,
-                    f"/live/track/set/{osc_prop}",
-                    [idx, osc_val],
-                    f"{intent_verb.capitalize()} Track {idx} ({TRACK_MAP[idx]['name']})",
-                )
+                for r_idx in _resolve(idx, layer_num):
+                    if (osc_prop, r_idx) in seen_track_ops:
+                        continue
+                    seen_track_ops.add((osc_prop, r_idx))
+                    _add_unique_intent(intents, f"{intent_verb}_track")
+                    _add_osc(
+                        osc_actions,
+                        f"/live/track/set/{osc_prop}",
+                        [r_idx, osc_val],
+                        f"{intent_verb.capitalize()} Track {r_idx} ({TRACK_MAP[idx]['name']})",
+                    )
 
-    # --- 8. Metronome / Click ---
+    # --- 8. Metronome / Click / Arrangement Loop / Monitoring ---
+    loop_match = _ARRANGEMENT_LOOP_RE.search(low)
+    if loop_match:
+        tok = (loop_match.group(1) or loop_match.group(2) or "").lower()
+        val = 1 if tok == "on" else 0
+        _add_unique_intent(intents, "loop_on" if val else "loop_off")
+        _add_osc(osc_actions, "/live/song/set/loop", [val], f"Turn arrangement loop {'ON' if val else 'OFF'}")
+
+    mon_match = _MONITOR_MODE_RE.search(low)
+    if mon_match:
+        mode_word = mon_match.group(1).lower()
+        mon_val = {"in": 0, "auto": 1, "off": 2}[mode_word]
+        if re.search(r"\ball(?:\s+(?:audio|input|model\s*12)?\s*tracks?)?\b", low):
+            _add_unique_intent(intents, "set_monitoring")
+            seen_mon: set[int] = set()
+            for idx in range(8):
+                for r_idx in _resolve(idx):
+                    if r_idx in seen_mon:
+                        continue
+                    seen_mon.add(r_idx)
+                    _add_osc(
+                        osc_actions,
+                        "/live/track/set/current_monitoring_state",
+                        [r_idx, mon_val],
+                        f"Set Track {r_idx} ({TRACK_MAP[idx]['name']}) monitoring {mode_word.upper()}",
+                    )
+        else:
+            mon_tracks = _match_track_indices(_strip_looper_track_phrases(low))
+            if mon_tracks:
+                _add_unique_intent(intents, "set_monitoring")
+                seen_mon2: set[int] = set()
+                for idx in mon_tracks:
+                    for r_idx in _resolve(idx):
+                        if r_idx in seen_mon2:
+                            continue
+                        seen_mon2.add(r_idx)
+                        _add_osc(
+                            osc_actions,
+                            "/live/track/set/current_monitoring_state",
+                            [r_idx, mon_val],
+                            f"Set Track {r_idx} ({TRACK_MAP[idx]['name']}) monitoring {mode_word.upper()}",
+                        )
+
     if re.search(r"\b(?:turn\s+off|disable|mute|stop)\s+(?:the\s+)?(?:click|metronome)\b|\b(?:click|metronome)\s+off\b", low):
         _add_unique_intent(intents, "metronome_off")
         _add_osc(osc_actions, "/live/song/set/metronome", [0], "Turn metronome OFF")
@@ -595,21 +731,55 @@ def parse_studio_command(
         _add_unique_intent(intents, "metronome_on")
         _add_osc(osc_actions, "/live/song/set/metronome", [1], "Turn metronome ON")
 
-    # --- 9. Capture MIDI & Transport ---
+    # --- 9. Capture MIDI, Scenes, Clips, Undo & Transport ---
     if re.search(r"\bcapture\s+midi\b", low):
         _add_unique_intent(intents, "capture_midi")
         _add_osc(osc_actions, "/live/song/capture_midi", [], "Capture recent MIDI performance")
 
+    scene_match = _SCENE_FIRE_RE.search(low)
+    scene_fired = False
+    if scene_match:
+        scene_num = int(scene_match.group(1))
+        if 1 <= scene_num <= 16:
+            scene_idx = scene_num - 1
+            _add_unique_intent(intents, "fire_scene")
+            _add_osc(osc_actions, "/live/scene/fire", [scene_idx], f"Fire Scene {scene_num}")
+            scene_fired = True
+        else:
+            safety_notes.append(f"Scene {scene_num} is out of range (valid: 1–16).")
+
+    stop_all_clips = bool(_STOP_ALL_CLIPS_RE.search(low))
+    if stop_all_clips:
+        _add_unique_intent(intents, "stop_all_clips")
+        _add_osc(osc_actions, "/live/song/stop_all_clips", [], "Stop all playing clips")
+
+    session_rec = bool(_SESSION_RECORD_RE.search(low))
+    if session_rec:
+        _add_unique_intent(intents, "session_record")
+        _add_osc(osc_actions, "/live/song/trigger_session_record", [], "Trigger Session Record / Overdub")
+
+    if (
+        not rc_handled
+        and not re.search(r"\b(?:loop(?:er)?|rc[\s-]?500)\b", low)
+        and re.search(r"\bundo\b", low)
+    ):
+        _add_unique_intent(intents, "ableton_undo")
+        _add_osc(osc_actions, "/live/song/undo", [], "Undo last Ableton action")
+
     if not beatbox_matched:
-        if re.search(r"\b(?:start\s+recording|roll\s+tape|record\s+now|hit\s+record)\b", low):
+        if not session_rec and re.search(r"\b(?:start\s+recording|roll\s+tape|record\s+now|hit\s+record)\b", low):
             _add_unique_intent(intents, "start_recording")
             _add_osc(osc_actions, "/live/song/set/record_mode", [1], "Enable Arrangement Record Mode")
             _add_osc(osc_actions, "/live/song/start_playing", [], "Start transport playback")
-        elif not rc_handled and re.search(r"\b(?:start\s+playback|hit\s+play|press\s+play|play)\b", low):
+        elif not rc_handled and not scene_fired and re.search(r"\b(?:start\s+playback|hit\s+play|press\s+play|play)\b", low):
             _add_unique_intent(intents, "start_playback")
             _add_osc(osc_actions, "/live/song/start_playing", [], "Start transport playback")
 
-        if not rc_handled and not re.search(r"\b(?:click|metronome|rhythm|loop(?:er)?|rc[\s-]?500)\b", low):
+        if (
+            not rc_handled
+            and not stop_all_clips
+            and not re.search(r"\b(?:click|metronome|rhythm|loop(?:er)?|rc[\s-]?500)\b", low)
+        ):
             if re.search(r"\b(?:stop\s+playback|stop\s+recording|stop\s+transport|halt|stop)\b", low):
                 _add_unique_intent(intents, "stop_playback")
                 _add_osc(osc_actions, "/live/song/stop_playing", [], "Stop transport playback")
@@ -643,12 +813,14 @@ def execute_command(
     execute_osc: bool = True,
     require_wake_word: bool = False,
     wake_words: tuple[str, ...] = DEFAULT_WAKE_WORDS,
+    track_resolver: Callable[[int, int | None], list[int]] | None = None,
 ) -> dict[str, Any]:
     """Parse ``utterance`` and optionally dispatch OSC actions via ``osc``."""
     parsed = parse_studio_command(
         utterance,
         require_wake_word=require_wake_word,
         wake_words=wake_words,
+        track_resolver=track_resolver,
     )
     osc_results: list[dict[str, Any]] = []
     if execute_osc:
