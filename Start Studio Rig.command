@@ -41,6 +41,12 @@ if [[ -f "$REPO_ROOT/.venv/bin/activate" ]]; then
   source "$REPO_ROOT/.venv/bin/activate"
 fi
 
+# Ensure AbletonOSC is installed and launch Ableton Live automatically if closed.
+python3 -m bridge.ableton_installer --ensure-installed || true
+if [[ "${STUDIO_RIG_NO_ABLETON:-0}" != "1" ]]; then
+  python3 -m bridge.ableton_installer --launch-no-wait || true
+fi
+
 open_console() {
   if [[ -d "/Applications/Google Chrome.app" ]]; then
     open -na "Google Chrome" --args --app="$URL"

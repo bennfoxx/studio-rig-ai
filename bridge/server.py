@@ -29,6 +29,11 @@ from urllib.parse import unquote, urlparse
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from bridge.ableton_installer import (
+    diagnose_ableton_connection,
+    install_or_repair_ableton_osc,
+    launch_ableton_live,
+)
 from bridge.ableton_session import AbletonSessionManager
 from bridge.drum_capture import notes_to_osc_clip, synthesize_test_beat_wav, wav_to_drum_notes
 from bridge.intents import execute_command
@@ -177,6 +182,9 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/ableton/state":
             self._handle_ableton_state()
             return
+        if path == "/api/ableton/diagnostics":
+            self._handle_ableton_diagnostics(parsed_url.query)
+            return
         if path.startswith("/api/"):
             self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": f"Unknown endpoint: {path}"})
             return
@@ -205,6 +213,14 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
             self._handle_ableton_track(body)
         elif path == "/api/ableton/transport":
             self._handle_ableton_transport(body)
+        elif path == "/api/ableton/install-osc":
+            self._handle_ableton_install_osc()
+        elif path == "/api/ableton/test":
+            self._handle_ableton_test()
+        elif path == "/api/ableton/launch":
+            self._handle_ableton_launch(body)
+        elif path == "/api/ableton/new-session":
+            self._handle_ableton_new_session(body)
         elif path == "/api/system/update":
             self._handle_system_update(body)
         else:
@@ -298,9 +314,153 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
                     result.setdefault("osc_results", []).extend(dup_res.get("osc_results") or [])
                     p_action["created_name"] = dup_res.get("created_name")
                     p_action["created_index"] = dup_res.get("created_index")
+            elif act == "open_ableton_session":
+                if not self.server.context.osc.dry_run:
+                    launch_res = launch_ableton_live(
+                        self.server.context.osc,
+                        repo_root=REPO_ROOT,
+                        use_template=not bool(params.get("build_rig", True)),
+                        wait_for_osc=True,
+                    )
+                    p_action["launched"] = bool(launch_res.get("launched"))
+                    p_action["osc_reachable"] = bool(launch_res.get("osc_reachable"))
+                    if params.get("build_rig") and launch_res.get("osc_reachable"):
+                        setup_res = session.setup_studio_tracks(preset="full_band")
+                        result.setdefault("osc_results", []).extend(setup_res.get("osc_results") or [])
+                elif params.get("build_rig"):
+                    setup_res = session.setup_studio_tracks(preset="full_band")
+                    result.setdefault("osc_results", []).extend(setup_res.get("osc_results") or [])
 
     def _handle_ableton_state(self) -> None:
         self._send_json(HTTPStatus.OK, self.server.context.session.get_state(refresh_live=True))
+
+    def _handle_ableton_diagnostics(self, query_string: str) -> None:
+        include_hw = "hardware=1" in (query_string or "") or "hardware=true" in (query_string or "").lower()
+        diag = diagnose_ableton_connection(
+            self.server.context.osc,
+            repo_root=REPO_ROOT,
+            include_hardware=include_hw,
+        )
+        self._send_json(HTTPStatus.OK, diag)
+
+    def _handle_ableton_install_osc(self) -> None:
+        install_res = install_or_repair_ableton_osc()
+        diag = diagnose_ableton_connection(self.server.context.osc, repo_root=REPO_ROOT)
+        status = HTTPStatus.OK if install_res.get("ok") else HTTPStatus.BAD_GATEWAY
+        self._send_json(
+            status,
+            {
+                **install_res,
+                "diagnostics": diag,
+            },
+        )
+
+    def _handle_ableton_test(self) -> None:
+        ctx = self.server.context
+        test_res = ctx.osc.test_ping(timeout=0.5)
+        state = ctx.session.get_state(refresh_live=bool(test_res.get("reachable")))
+        diag = diagnose_ableton_connection(ctx.osc, repo_root=REPO_ROOT)
+        self._send_json(
+            HTTPStatus.OK,
+            {
+                "ok": bool(test_res.get("ok")),
+                "test": test_res,
+                "state": state,
+                "diagnostics": diag,
+            },
+        )
+
+    def _handle_ableton_launch(self, body: dict[str, Any]) -> None:
+        ctx = self.server.context
+        use_template = bool(body.get("use_template", True))
+        wait_for_osc = bool(body.get("wait_for_osc", True))
+        build_rig = bool(body.get("build_rig", False))
+        preset = str(body.get("preset") or "full_band").strip().lower()
+
+        launch_res = launch_ableton_live(
+            ctx.osc,
+            repo_root=REPO_ROOT,
+            use_template=use_template,
+            wait_for_osc=wait_for_osc,
+        )
+        if build_rig and launch_res.get("osc_reachable"):
+            ctx.session.setup_studio_tracks(preset=preset)
+        state = ctx.session.get_state(refresh_live=bool(launch_res.get("osc_reachable")))
+        status = HTTPStatus.OK if launch_res.get("ok") else HTTPStatus.SERVICE_UNAVAILABLE
+        self._send_json(
+            status,
+            {
+                "ok": bool(launch_res.get("ok")),
+                "launch": launch_res,
+                "diagnostics": launch_res.get("diagnostics"),
+                "state": state,
+            },
+        )
+
+    def _handle_ableton_new_session(self, body: dict[str, Any]) -> None:
+        ctx = self.server.context
+        preset = str(body.get("preset") or "full_band").strip().lower()
+        force_clear = bool(body.get("force_clear", False))
+        allow_shadow = bool(body.get("allow_shadow", True))
+        raw_tempo = body.get("tempo")
+        tempo: float | None = None
+        if raw_tempo is not None and raw_tempo != "":
+            try:
+                tempo = float(raw_tempo)
+            except (TypeError, ValueError):
+                self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "tempo must be a number."})
+                return
+
+        launch_res: dict[str, Any] | None = None
+        launched = False
+        if not ctx.osc.dry_run:
+            ping = ctx.osc.ping(timeout=0.35)
+            if not ping.get("reachable"):
+                launch_res = launch_ableton_live(
+                    ctx.osc,
+                    repo_root=REPO_ROOT,
+                    use_template=False,
+                    wait_for_osc=True,
+                )
+                launched = bool(launch_res.get("launched"))
+                if not launch_res.get("osc_reachable"):
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "ok": bool(launch_res.get("ok")),
+                            "launched": launched,
+                            "osc_reachable": False,
+                            "launch": launch_res,
+                            "diagnostics": launch_res.get("diagnostics"),
+                            "state": ctx.session.get_state(refresh_live=False),
+                            "error": launch_res.get("error") or (launch_res.get("diagnostics") or {}).get("headline"),
+                        },
+                    )
+                    return
+        elif not allow_shadow:
+            self._send_json(
+                HTTPStatus.SERVICE_UNAVAILABLE,
+                {"ok": False, "error": "Bridge is running in dry-run mode."},
+            )
+            return
+
+        try:
+            sess_res = ctx.session.start_new_session(preset=preset, tempo=tempo, force_clear=force_clear)
+        except ValueError as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+            return
+
+        diag = diagnose_ableton_connection(ctx.osc, repo_root=REPO_ROOT)
+        self._send_json(
+            HTTPStatus.OK,
+            {
+                **sess_res,
+                "launched": launched,
+                "osc_reachable": bool(sess_res.get("live")),
+                "launch": launch_res,
+                "diagnostics": diag,
+            },
+        )
 
     def _handle_ableton_setup_rig(self, body: dict[str, Any]) -> None:
         mode = str(body.get("mode") or "setup").strip().lower()

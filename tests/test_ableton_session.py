@@ -27,9 +27,9 @@ from bridge.osc_client import AbletonOSCClient, decode_osc_packet, encode_osc_me
 
 
 class MockAbletonOSCServer:
-    """Minimal in-process UDP responder mimicking `ideoforms/AbletonOSC`."""
+    """Strict UDP responder mimicking upstream `ideoforms/AbletonOSC` quirks and error paths."""
 
-    def __init__(self, initial_tracks: int = 2) -> None:
+    def __init__(self, initial_tracks: int = 2, midi_first_default: bool = False) -> None:
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("127.0.0.1", 0))
         self.port = self.sock.getsockname()[1]
@@ -37,6 +37,7 @@ class MockAbletonOSCServer:
         self._stop = threading.Event()
         self._ready = threading.Event()
         self.received: list[tuple[str, list[Any]]] = []
+        self.errors_emitted: list[str] = []
         self.stale_once = False
 
         self.tempo = 124.0
@@ -45,22 +46,56 @@ class MockAbletonOSCServer:
         self.session_record = 0
         self.metronome = 1
         self.loop = 0
-        self.tracks: list[dict[str, Any]] = [
-            {
-                "name": f"Track {i + 1}",
-                "arm": 0,
-                "mute": 0,
-                "solo": 0,
-                "volume": 0.85,
-                "color": 0x1CA3D8,
-                "monitoring_state": 1,
-                "input_routing_type": "Ext. In",
-                "input_routing_channel": f"{i + 1}",
-                "clips": [0, 0, 0, 0],
-            }
-            for i in range(initial_tracks)
-        ]
+        self.signature_numerator = 4
+        self.signature_denominator = 4
+        self.current_song_time = 0.0
+        self.scenes: list[str] = ["Scene 1", "Scene 2", "Scene 3", "Scene 4"]
+        if midi_first_default:
+            # Mirror Ableton Live 11/12 factory default Live Set: 1-MIDI, 2-MIDI, 3-Audio, 4-Audio.
+            self.tracks: list[dict[str, Any]] = [
+                self._make_track("1-MIDI", is_midi=True, has_audio_output=False),
+                self._make_track("2-MIDI", is_midi=True, has_audio_output=False),
+                self._make_track("3-Audio", is_midi=False, ch="1/2"),
+                self._make_track("4-Audio", is_midi=False, ch="1/2"),
+            ]
+        else:
+            self.tracks = [
+                self._make_track(f"Track {i + 1}", is_midi=False, ch=f"{i + 1}")
+                for i in range(initial_tracks)
+            ]
         self._thread = threading.Thread(target=self._serve, daemon=True)
+
+    def _make_track(
+        self,
+        name: str,
+        is_midi: bool = False,
+        ch: str = "1/2",
+        has_audio_output: bool = True,
+    ) -> dict[str, Any]:
+        return {
+            "name": name,
+            "arm": 0,
+            "mute": 0,
+            "solo": 0,
+            "volume": 0.85,
+            "panning": 0.0,
+            "color": 0x1CA3D8 if not is_midi else 0xC98A2C,
+            "can_be_armed": 1,
+            "has_audio_input": 0 if is_midi else 1,
+            "has_audio_output": 1 if has_audio_output else 0,
+            "has_midi_input": 1 if is_midi else 0,
+            "is_foldable": 0,
+            "playing_slot_index": -1,
+            "fired_slot_index": -1,
+            "output_meter_left": 0.0,
+            "output_meter_right": 0.0,
+            "monitoring_state": 1,
+            "input_routing_type": "All Ins" if is_midi else "Ext. In",
+            "input_routing_channel": "All Channels" if is_midi else ch,
+            "clips": [None] * len(self.scenes),
+            "clip_recs": [0] * len(self.scenes),
+            "clip_colors": [None] * len(self.scenes),
+        }
 
     def start(self) -> None:
         self._thread.start()
@@ -70,6 +105,10 @@ class MockAbletonOSCServer:
         self._stop.set()
         self.sock.close()
         self._thread.join(timeout=1.0)
+
+    def _emit_error(self, msg: str, addr: tuple[str, int]) -> None:
+        self.errors_emitted.append(msg)
+        self.sock.sendto(encode_osc_message("/live/error", [msg]), addr)
 
     def _serve(self) -> None:
         self._ready.set()
@@ -87,11 +126,13 @@ class MockAbletonOSCServer:
                 self.stale_once = False
                 self.sock.sendto(encode_osc_message("/live/stale/packet", [999]), addr)
 
-            reply = self._handle(osc_addr, args)
+            reply = self._handle(osc_addr, args, addr)
             if reply is not None:
                 self.sock.sendto(encode_osc_message(osc_addr, reply), addr)
 
-    def _handle(self, addr: str, args: list[Any]) -> list[Any] | None:
+    def _handle(self, addr: str, args: list[Any], remote_addr: tuple[str, int]) -> list[Any] | None:
+        if addr == "/live/test":
+            return ["ok"]
         if addr == "/live/application/get/version":
             return [12, 1]
         if addr == "/live/song/get/tempo":
@@ -114,6 +155,9 @@ class MockAbletonOSCServer:
             return None
         if addr == "/live/song/get/session_record":
             return [self.session_record]
+        if addr == "/live/song/set/session_record" and args:
+            self.session_record = int(args[0])
+            return None
         if addr == "/live/song/get/metronome":
             return [self.metronome]
         if addr == "/live/song/set/metronome" and args:
@@ -124,53 +168,123 @@ class MockAbletonOSCServer:
         if addr == "/live/song/set/loop" and args:
             self.loop = int(args[0])
             return None
+        if addr == "/live/song/get/signature_numerator":
+            return [self.signature_numerator]
+        if addr == "/live/song/get/signature_denominator":
+            return [self.signature_denominator]
+        if addr == "/live/song/get/current_song_time":
+            return [self.current_song_time]
         if addr == "/live/song/get/num_tracks":
             return [len(self.tracks)]
+        if addr == "/live/song/get/num_scenes":
+            return [len(self.scenes)]
+        if addr == "/live/song/get/scenes/name":
+            return list(self.scenes)
+        if addr == "/live/song/create_scene":
+            idx = int(args[0]) if args else -1
+            name = f"Scene {len(self.scenes) + 1}"
+            if idx < 0 or idx >= len(self.scenes):
+                self.scenes.append(name)
+            else:
+                self.scenes.insert(idx, name)
+            for t in self.tracks:
+                t["clips"].append(None)
+                t["clip_recs"].append(0)
+                t["clip_colors"].append(None)
+            return None
+        if addr == "/live/song/delete_scene" and args:
+            s_idx = int(args[0])
+            if 0 <= s_idx < len(self.scenes):
+                del self.scenes[s_idx]
+                for t in self.tracks:
+                    del t["clips"][s_idx]
+                    del t["clip_recs"][s_idx]
+                    del t["clip_colors"][s_idx]
+            return None
+        if addr == "/live/scene/set/name" and len(args) >= 2:
+            s_idx = int(args[0])
+            if 0 <= s_idx < len(self.scenes):
+                self.scenes[s_idx] = str(args[1])
+            return None
         if addr == "/live/song/create_audio_track":
-            self.tracks.append(
-                {
-                    "name": f"Audio {len(self.tracks) + 1}",
-                    "arm": 0,
-                    "mute": 0,
-                    "solo": 0,
-                    "volume": 0.85,
-                    "color": 0x666666,
-                    "monitoring_state": 1,
-                    "input_routing_type": "Ext. In",
-                    "input_routing_channel": "1/2",
-                    "clips": [0, 0, 0, 0],
-                }
-            )
+            idx = int(args[0]) if args else -1
+            new_t = self._make_track(f"Audio {len(self.tracks) + 1}", is_midi=False, ch="1/2")
+            if idx < 0 or idx >= len(self.tracks):
+                self.tracks.append(new_t)
+            else:
+                self.tracks.insert(idx, new_t)
             return None
         if addr == "/live/song/create_midi_track":
-            self.tracks.append(
-                {
-                    "name": f"MIDI {len(self.tracks) + 1}",
-                    "arm": 0,
-                    "mute": 0,
-                    "solo": 0,
-                    "volume": 0.85,
-                    "color": 0x777777,
-                    "monitoring_state": 1,
-                    "input_routing_type": "All Ins",
-                    "input_routing_channel": "All Channels",
-                    "clips": [0, 0, 0, 0],
-                }
-            )
+            idx = int(args[0]) if args else -1
+            new_t = self._make_track(f"MIDI {len(self.tracks) + 1}", is_midi=True, has_audio_output=False)
+            if idx < 0 or idx >= len(self.tracks):
+                self.tracks.append(new_t)
+            else:
+                self.tracks.insert(idx, new_t)
+            return None
+        if addr == "/live/song/delete_track" and args:
+            idx = int(args[0])
+            if 0 <= idx < len(self.tracks):
+                del self.tracks[idx]
             return None
         if addr == "/live/song/get/track_data" and len(args) >= 2:
-            start, end = int(args[0]), int(args[1])
+            start, end, *props = args
+            # Enforce real upstream AbletonOSC crashes!
+            for p in props:
+                if p in ("track.volume", "track.panning"):
+                    self._emit_error(f"AttributeError: 'Track' object has no attribute '{p.split('.')[1]}'", remote_addr)
+                    return None
             flat: list[Any] = []
-            for idx in range(start, min(end, len(self.tracks))):
+            for idx in range(int(start), min(int(end), len(self.tracks))):
                 t = self.tracks[idx]
-                flat.extend([t["name"], t["arm"], t["mute"], t["solo"], t["volume"], t["color"]])
+                for p in props:
+                    obj, prop_name = str(p).split(".")
+                    if obj == "track":
+                        if prop_name == "arm" and not t["can_be_armed"]:
+                            self._emit_error("RuntimeError: Track cannot be armed", remote_addr)
+                            return None
+                        if prop_name in ("output_meter_left", "output_meter_right") and not t["has_audio_output"]:
+                            self._emit_error(f"RuntimeError: {prop_name} invalid for MIDI track", remote_addr)
+                            return None
+                        flat.append(t[prop_name])
+                    elif obj == "clip":
+                        if prop_name == "name":
+                            flat.extend(t["clips"])
+                        elif prop_name == "is_recording":
+                            flat.extend(t["clip_recs"])
+                        elif prop_name == "color":
+                            flat.extend(t["clip_colors"])
             return flat
+        if addr == "/live/track/get/volume" and args:
+            idx = int(args[0])
+            return [idx, self.tracks[idx]["volume"]]
+        if addr == "/live/track/get/panning" and args:
+            idx = int(args[0])
+            return [idx, self.tracks[idx]["panning"]]
+        if addr == "/live/track/get/arm" and args:
+            idx = int(args[0])
+            return [idx, self.tracks[idx]["arm"]]
+        if addr == "/live/track/get/output_meter_left" and args:
+            idx = int(args[0])
+            if not self.tracks[idx]["has_audio_output"]:
+                self._emit_error("RuntimeError: output_meter_left invalid for track without audio output", remote_addr)
+                return None
+            return [idx, self.tracks[idx]["output_meter_left"]]
+        if addr == "/live/track/get/output_meter_right" and args:
+            idx = int(args[0])
+            if not self.tracks[idx]["has_audio_output"]:
+                self._emit_error("RuntimeError: output_meter_right invalid for track without audio output", remote_addr)
+                return None
+            return [idx, self.tracks[idx]["output_meter_right"]]
         if addr == "/live/track/get/current_monitoring_state" and args:
             idx = int(args[0])
             return [idx, self.tracks[idx]["monitoring_state"]]
         if addr == "/live/track/set/current_monitoring_state" and len(args) >= 2:
             self.tracks[int(args[0])]["monitoring_state"] = int(args[1])
             return None
+        if addr == "/live/track/get/input_routing_type" and args:
+            idx = int(args[0])
+            return [idx, self.tracks[idx]["input_routing_type"]]
         if addr == "/live/track/get/input_routing_channel" and args:
             idx = int(args[0])
             return [idx, self.tracks[idx]["input_routing_channel"]]
@@ -202,9 +316,16 @@ class MockAbletonOSCServer:
         if addr == "/live/track/set/volume" and len(args) >= 2:
             self.tracks[int(args[0])]["volume"] = float(args[1])
             return None
+        if addr == "/live/track/set/panning" and len(args) >= 2:
+            self.tracks[int(args[0])]["panning"] = float(args[1])
+            return None
+        if addr == "/live/track/delete_clip" and len(args) >= 2:
+            t_idx, s_idx = int(args[0]), int(args[1])
+            self.tracks[t_idx]["clips"][s_idx] = None
+            return None
         if addr == "/live/clip_slot/get/has_clip" and len(args) >= 2:
             t_idx, s_idx = int(args[0]), int(args[1])
-            return [t_idx, s_idx, self.tracks[t_idx]["clips"][s_idx]]
+            return [t_idx, s_idx, 1 if self.tracks[t_idx]["clips"][s_idx] is not None else 0]
         return None
 
 
@@ -246,7 +367,9 @@ def test_volume_to_db_curve() -> None:
 
 def test_session_manager_live_sync_and_setup_tracks() -> None:
     mock_srv = MockAbletonOSCServer(initial_tracks=2)
-    mock_srv.tracks[0]["clips"][0] = 1
+    mock_srv.tracks[0]["clips"][0] = "Intro"
+    mock_srv.tracks[0]["output_meter_left"] = 0.62
+    mock_srv.tracks[0]["output_meter_right"] = 0.58
     mock_srv.start()
     try:
         client = AbletonOSCClient(host="127.0.0.1", port=mock_srv.port, reply_port=0)
@@ -256,13 +379,27 @@ def test_session_manager_live_sync_and_setup_tracks() -> None:
         assert initial["ok"] is True
         assert initial["synced"] is True
         assert initial["osc_reachable"] is True
+        assert mock_srv.errors_emitted == []
         assert math.isclose(initial["song"]["tempo"], 124.0, rel_tol=1e-4)
         assert len(initial["tracks"]) == 2
+        # Never mislabel unrelated Ableton tracks as Model 12 blueprint roles.
+        assert initial["tracks"][0]["role_id"] is None
         assert initial["tracks"][0]["clips"][0]["has_clip"] is True
+        assert initial["tracks"][0]["clips"][0]["name"] == "Intro"
+        assert math.isclose(initial["tracks"][0]["meter_left"], 0.62, rel_tol=1e-3)
+        assert math.isclose(initial["tracks"][0]["meter_right"], 0.58, rel_tol=1e-3)
+
+        # Verify /live/error fast fail when querying invalid track.volume in track_data.
+        bad_res = client.query("/live/song/get/track_data", [0, 1, "track.volume"], timeout=0.4)
+        assert bad_res["ok"] is False
+        assert "ableton_osc_error" in (bad_res["error"] or "")
+        assert client.last_osc_error is not None
+        mock_srv.errors_emitted.clear()
 
         setup = mgr.setup_studio_tracks(preset="vocal_guitar")
         assert setup["ok"] is True
         assert setup["live"] is True
+        assert mock_srv.errors_emitted == []
         assert len(mock_srv.tracks) == len(STUDIO_TRACK_BLUEPRINT)
         assert mock_srv.tracks[0]["name"] == "1 Roland Piano"
         assert mock_srv.tracks[0]["monitoring_state"] == MONITOR_OFF
@@ -281,13 +418,18 @@ def test_session_manager_live_sync_and_setup_tracks() -> None:
         assert mock_srv.tracks[2]["arm"] == 0
 
         # Mute polarity check (mute=1 means muted in Ableton LOM).
-        upd = mgr.update_track({"action": "set", "track_index": 2, "mute": True, "volume": 0.6})
+        upd = mgr.update_track({"action": "set", "track_index": 2, "mute": True, "volume": 0.6, "panning": -0.5})
         assert upd["ok"] is True
         deadline = time.monotonic() + 0.5
-        while time.monotonic() < deadline and mock_srv.tracks[2]["mute"] != 1:
+        while time.monotonic() < deadline and not (
+            mock_srv.tracks[2]["mute"] == 1
+            and math.isclose(mock_srv.tracks[2]["volume"], 0.6, rel_tol=1e-3)
+            and math.isclose(mock_srv.tracks[2]["panning"], -0.5, rel_tol=1e-3)
+        ):
             time.sleep(0.01)
         assert mock_srv.tracks[2]["mute"] == 1
         assert math.isclose(mock_srv.tracks[2]["volume"], 0.6, rel_tol=1e-3)
+        assert math.isclose(mock_srv.tracks[2]["panning"], -0.5, rel_tol=1e-3)
 
         # Validation error checks.
         with pytest.raises(ValueError):
@@ -298,6 +440,109 @@ def test_session_manager_live_sync_and_setup_tracks() -> None:
             mgr.control_transport({"action": "unknown_action"})
     finally:
         mock_srv.close()
+
+
+def test_midi_first_default_set_and_start_new_session_guard() -> None:
+    mock_srv = MockAbletonOSCServer(midi_first_default=True)
+    mock_srv.tracks[2]["clips"][0] = "Idea"
+    mock_srv.start()
+    try:
+        client = AbletonOSCClient(host="127.0.0.1", port=mock_srv.port, reply_port=0)
+        mgr = AbletonSessionManager(client)
+
+        # Initial sync on a MIDI-first default Live Set must NEVER crash on MIDI track output meters!
+        st = mgr.get_state(refresh_live=True)
+        assert st["ok"] is True
+        assert mock_srv.errors_emitted == []
+        assert st["tracks"][0]["kind"] == "midi"
+        assert st["tracks"][0]["has_audio_output"] is False
+        assert st["tracks"][0]["meter_left"] == 0.0
+
+        # Non-destructive setup inserts real Audio tracks at indices 0..7 rather than renaming 1-MIDI/2-MIDI.
+        mgr.setup_studio_tracks(preset="full_band")
+        assert mock_srv.errors_emitted == []
+        for idx in range(8):
+            assert mock_srv.tracks[idx]["has_audio_input"] == 1
+        assert mock_srv.tracks[8]["has_midi_input"] == 1
+        assert mock_srv.tracks[0]["name"] == "1 Roland Piano"
+
+        # start_new_session refuses to wipe existing clips without force_clear=True.
+        blocked = mgr.start_new_session(preset="full_band", force_clear=False)
+        assert blocked["ok"] is False
+        assert blocked["needs_confirm"] is True
+        assert blocked["clip_count"] == 1
+
+        # With force_clear=True, resets to an exact clean 9-track Model 12 set + 4 named scenes.
+        fresh = mgr.start_new_session(preset="vocal_guitar", tempo=112.0, force_clear=True)
+        assert fresh["ok"] is True
+        assert fresh["live"] is True
+        assert mock_srv.errors_emitted == []
+        assert len(mock_srv.tracks) == 9
+        for idx in range(8):
+            assert mock_srv.tracks[idx]["has_audio_input"] == 1
+        assert mock_srv.tracks[8]["has_midi_input"] == 1
+        assert mock_srv.scenes == ["1 · Groove", "2 · Verse", "3 · Chorus", "4 · Takes"]
+        assert math.isclose(mock_srv.tempo, 112.0, rel_tol=1e-3)
+        assert mock_srv.tracks[3]["arm"] == 1
+        assert mock_srv.tracks[0]["arm"] == 0
+
+        # /live/test two-way ping works.
+        tp = client.test_ping(timeout=0.4)
+        assert tp["ok"] is True
+        assert tp["test_ok"] is True
+        assert tp["version"] == "12.1"
+    finally:
+        mock_srv.close()
+
+
+def test_ableton_installer_helpers_and_redaction(tmp_path: Path) -> None:
+    from unittest import mock
+
+    from bridge import ableton_installer as inst
+
+    home = str(Path.home())
+    assert home not in inst._redact_home(f"{home}/Music/Ableton/Log.txt")
+    assert inst._redact_home("/Users/adam/Music/Ableton/Log.txt") == "~/Music/Ableton/Log.txt"
+
+    # Mock staged AbletonOSC directory copy + install_or_repair_ableton_osc into tmp_path.
+    fake_stage = tmp_path / "stage"
+    (fake_stage / "abletonosc").mkdir(parents=True)
+    (fake_stage / "__init__.py").write_text("# init", encoding="utf-8")
+    (fake_stage / "manager.py").write_text("# mgr", encoding="utf-8")
+    (fake_stage / "abletonosc" / "song.py").write_text("# song", encoding="utf-8")
+    rs_target = tmp_path / "Remote Scripts"
+    old_logs = rs_target / "AbletonOSC" / "logs"
+    old_logs.mkdir(parents=True)
+    (old_logs / "abletonosc.log").write_text("existing log line\n", encoding="utf-8")
+
+    with mock.patch("bridge.ableton_installer._stage_ableton_osc", return_value=(fake_stage, "mock")):
+        res = inst.install_or_repair_ableton_osc(target_dirs=[rs_target])
+    assert res["ok"] is True
+    assert res["method"] == "mock"
+    assert (rs_target / "AbletonOSC" / "__init__.py").is_file()
+    assert (rs_target / "AbletonOSC" / "logs" / "abletonosc.log").read_text(encoding="utf-8") == "existing log line\n"
+
+    # Verify launch_ableton_live calls `open -a` safely.
+    fake_app = Path("/Applications/Ableton Live 12 Suite.app")
+    dry_osc = AbletonOSCClient(dry_run=True)
+    with (
+        mock.patch("bridge.ableton_installer.find_ableton_apps", return_value=[fake_app]),
+        mock.patch("bridge.ableton_installer.find_ableton_remote_script_dirs", return_value={
+            "default_remote_scripts_dir": rs_target,
+            "user_libraries": [tmp_path],
+            "custom_remote_scripts_dirs": [],
+            "writable_app_bundle_dirs": [],
+            "all_dirs": [rs_target],
+        }),
+        mock.patch("bridge.ableton_installer.is_ableton_running", return_value=False),
+        mock.patch("bridge.ableton_installer.find_studio_template_als", return_value=None),
+        mock.patch("bridge.ableton_installer.subprocess.run", return_value=mock.Mock(returncode=0, stdout="", stderr="")) as mrun,
+    ):
+        launch_res = inst.launch_ableton_live(dry_osc, wait_for_osc=False)
+    assert launch_res["ok"] is True
+    assert launch_res["launched"] is True
+    assert launch_res["app"] == "Ableton Live 12 Suite.app"
+    assert any(call.args and call.args[0] == ["open", "-a", str(fake_app)] for call in mrun.call_args_list)
 
 
 def test_session_manager_offline_shadow_state() -> None:

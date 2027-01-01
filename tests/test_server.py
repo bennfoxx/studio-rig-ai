@@ -368,3 +368,56 @@ def test_api_system_update_dirty_and_clean_ff(bridge_url: str) -> None:
     assert upd["restarting"] is False
     assert upd["current_sha"] == "2222222"
 
+
+def test_api_ableton_diagnostics_test_launch_and_new_session(bridge_url: str) -> None:
+    status_d, _, raw_d = _get_raw(f"{bridge_url}/api/ableton/diagnostics")
+    assert status_d == 200
+    diag = json.loads(raw_d.decode("utf-8"))
+    assert diag["ok"] is True
+    assert "status" in diag
+    assert "steps" in diag
+    assert str(Path.home()) not in json.dumps(diag)
+
+    status_t, test_res = _post_json(f"{bridge_url}/api/ableton/test", {})
+    assert status_t == 200
+    assert "test" in test_res
+    assert "diagnostics" in test_res
+
+    with mock.patch(
+        "bridge.server.launch_ableton_live",
+        return_value={
+            "ok": True,
+            "launched": True,
+            "was_running": False,
+            "app": "Ableton Live 12 Suite.app",
+            "osc_reachable": False,
+            "ableton_version": None,
+            "diagnostics": diag,
+        },
+    ):
+        status_l, launch_res = _post_json(f"{bridge_url}/api/ableton/launch", {"wait_for_osc": False})
+    assert status_l == 200
+    assert launch_res["ok"] is True
+    assert launch_res["launch"]["launched"] is True
+
+    # Offline shadow new-session reset.
+    status_ns, ns_res = _post_json(
+        f"{bridge_url}/api/ableton/new-session",
+        {"preset": "synths_keys", "tempo": 128.0, "allow_shadow": True},
+    )
+    assert status_ns == 200
+    assert ns_res["ok"] is True
+    assert len(ns_res["state"]["tracks"]) == 9
+    assert ns_res["state"]["song"]["tempo"] == 128.0
+    assert ns_res["state"]["tracks"][0]["arm"] is True
+    assert ns_res["state"]["tracks"][4]["arm"] is False
+
+    # Scene create/rename and track delete via HTTP API.
+    status_sc, sc_res = _post_json(f"{bridge_url}/api/ableton/transport", {"action": "create_scene", "name": "Bridge"})
+    assert status_sc == 200
+    assert sc_res["state"]["scenes"][-1]["name"] == "Bridge"
+
+    status_del, del_res = _post_json(f"{bridge_url}/api/ableton/track", {"action": "delete", "track_index": 8})
+    assert status_del == 200
+    assert len(del_res["state"]["tracks"]) == 8
+

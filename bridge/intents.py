@@ -142,6 +142,13 @@ _SETUP_TRACKS_RE = re.compile(
     re.IGNORECASE,
 )
 
+_OPEN_ABLETON_RE = re.compile(
+    r"\b(?:open|launch|start|boot|fire\s+up)\s+(?:up\s+)?(?:a\s+)?(?:new\s+)?ableton(?:\s+(?:live|session|set|project))?\b"
+    r"|\b(?:new|fresh)\s+ableton\s+(?:session|set|project)\b"
+    r"|\bcreate\s+(?:a\s+)?(?:new|fresh)\s+ableton\s+(?:session|set|project)\b",
+    re.IGNORECASE,
+)
+
 _DUPLICATE_TRACK_RE = re.compile(
     r"\b(?:duplicate|clone|double)\s+(?:the\s+|a\s+)?(.+?)(?:\s+(?:track|channel|layer))?\s*$"
     r"|\b(?:add\s+(?:another|a\s+second|a\s+new)|new|second)\s+(.+?)\s+(?:track|layer|channel)\b"
@@ -366,7 +373,23 @@ def parse_studio_command(
             "and never delete tracks, clips, scenes, or projects."
         )
 
-    # --- 1. Tempo / Tap Tempo / Setup Studio Tracks ---
+    # --- 1. Open Ableton / Tempo / Tap Tempo / Setup Studio Tracks ---
+    open_ableton_matched = bool(_OPEN_ABLETON_RE.search(low)) and not _SAFETY_BLOCK_DELETE_RE.search(low)
+    if open_ableton_matched:
+        build_rig = bool(re.search(r"\b(?:new|fresh|session|set|project|rig)\b", low))
+        _add_unique_intent(intents, "open_ableton_session")
+        pipeline_actions.append(
+            {
+                "action": "open_ableton_session",
+                "params": {"build_rig": build_rig},
+                "label": (
+                    "Open Ableton Live and prepare 9-track Studio Rig session"
+                    if build_rig
+                    else "Open Ableton Live"
+                ),
+            }
+        )
+
     if _SETUP_TRACKS_RE.search(low) and not _SAFETY_BLOCK_DELETE_RE.search(low):
         _add_unique_intent(intents, "setup_studio_tracks")
         pipeline_actions.append(

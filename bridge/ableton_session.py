@@ -11,6 +11,7 @@ import copy
 import math
 import re
 import threading
+import time
 from typing import Any
 
 from .osc_client import AbletonOSCClient
@@ -21,6 +22,28 @@ MONITOR_OFF = 2
 
 UNITY_VOLUME = 0.85  # ~0.0 dB in Ableton Live fader law
 DEFAULT_NUM_SCENES = 4
+MAX_VISIBLE_SCENES = 8
+
+# Safe properties for `/live/song/get/track_data`.
+# NOTE: NEVER include `track.volume` (lives on mixer_device.volume), `track.arm`
+# (throws RuntimeError on Group tracks), or `track.output_meter_left`/`right`
+# (throws RuntimeError on pure MIDI tracks with `has_audio_output == False`).
+SAFE_TRACK_DATA_PROPS: tuple[str, ...] = (
+    "track.name",
+    "track.mute",
+    "track.solo",
+    "track.color",
+    "track.can_be_armed",
+    "track.has_audio_input",
+    "track.has_audio_output",
+    "track.has_midi_input",
+    "track.is_foldable",
+    "track.playing_slot_index",
+    "track.fired_slot_index",
+    "clip.name",
+    "clip.is_recording",
+    "clip.color",
+)
 
 DEFAULT_SCENE_NAMES: tuple[str, ...] = (
     "1 · Groove",
@@ -350,8 +373,10 @@ def _build_default_clips(num_scenes: int) -> list[dict[str, Any]]:
             "index": s,
             "has_clip": False,
             "is_playing": False,
+            "is_triggered": False,
             "is_recording": False,
             "name": "",
+            "color": None,
         }
         for s in range(num_scenes)
     ]
@@ -367,8 +392,12 @@ def _blueprint_to_track(bp: dict[str, Any], num_scenes: int) -> dict[str, Any]:
         "short": bp["short"],
         "subtitle": bp["subtitle"],
         "kind": bp["kind"],
+        "can_be_armed": bp["kind"] != "group",
+        "has_audio_output": True,
         "ext_in": bp["ext_in"],
+        "input_routing_type": "All Ins" if bp["kind"] == "midi" else "Ext. In",
         "input_routing_channel": bp["ext_in"],
+        "available_input_routing_channels": [],
         "color": bp["color"],
         "color_int": bp["color_int"],
         "arm": bool(bp["default_arm"]),
@@ -377,6 +406,8 @@ def _blueprint_to_track(bp: dict[str, Any], num_scenes: int) -> dict[str, Any]:
         "volume": UNITY_VOLUME,
         "volume_db": 0.0,
         "panning": 0.0,
+        "meter_left": 0.0,
+        "meter_right": 0.0,
         "monitoring_state": int(bp["default_monitor"]),
         "sub_role": bp["sub_role"],
         "aux1_role": bp["aux1_role"],
@@ -393,29 +424,38 @@ def _make_extra_track(
 ) -> dict[str, Any]:
     color_int = _EXTRA_TRACK_PALETTE[index % len(_EXTRA_TRACK_PALETTE)]
     is_midi = kind == "midi"
-    default_name = name or (f"MIDI Track {index + 1}" if is_midi else f"Audio Track {index + 1}")
+    is_group = kind == "group"
+    default_name = name or (
+        f"Group {index + 1}" if is_group else (f"MIDI Track {index + 1}" if is_midi else f"Audio Track {index + 1}")
+    )
     return {
         "index": index,
         "role_id": None,
         "base_name": default_name,
         "layer": 1,
         "name": default_name,
-        "short": f"TRK {index + 1}",
-        "subtitle": "MIDI" if is_midi else "Audio",
-        "kind": "midi" if is_midi else "audio",
-        "ext_in": "All Ins" if is_midi else "Ext. In",
+        "short": "GRP" if is_group else ("MIDI" if is_midi else f"TRK {index + 1}"),
+        "subtitle": "GROUP" if is_group else ("MIDI" if is_midi else "AUDIO"),
+        "kind": "group" if is_group else ("midi" if is_midi else "audio"),
+        "can_be_armed": not is_group,
+        "has_audio_output": not is_midi,
+        "ext_in": "All Ins" if is_midi else ("" if is_group else "Ext. In"),
+        "input_routing_type": "All Ins" if is_midi else ("" if is_group else "Ext. In"),
         "input_routing_channel": "All Ins" if is_midi else "",
+        "available_input_routing_channels": [],
         "color": _int_to_hex_color(color_int),
         "color_int": color_int,
-        "arm": bool(arm),
+        "arm": False if is_group else bool(arm),
         "mute": False,
         "solo": False,
         "volume": UNITY_VOLUME,
         "volume_db": 0.0,
         "panning": 0.0,
+        "meter_left": 0.0,
+        "meter_right": 0.0,
         "monitoring_state": MONITOR_AUTO if is_midi else MONITOR_OFF,
-        "sub_role": "na" if is_midi else "free",
-        "aux1_role": "na" if is_midi else "free",
+        "sub_role": "na" if (is_midi or is_group) else "free",
+        "aux1_role": "na" if (is_midi or is_group) else "free",
         "clips": _build_default_clips(num_scenes),
     }
 
@@ -440,6 +480,7 @@ class AbletonSessionManager:
             "loop": False,
             "count_in": 2,
             "time_signature": "4/4",
+            "current_song_time": 0.0,
         }
         self._scenes: list[dict[str, Any]] = [
             {"index": i, "name": DEFAULT_SCENE_NAMES[i] if i < len(DEFAULT_SCENE_NAMES) else f"Scene {i + 1}"}
@@ -452,6 +493,8 @@ class AbletonSessionManager:
         self._last_synced: bool = False
         self._osc_reachable: bool = False
         self._ableton_version: str | None = None
+        self._routing_channels_cache: dict[tuple[int, str], list[str]] = {}
+        self._cached_track_count: int = -1
 
     def _serialize_presets(self) -> list[dict[str, Any]]:
         return [
@@ -494,12 +537,16 @@ class AbletonSessionManager:
                     "index": len(clips),
                     "has_clip": False,
                     "is_playing": False,
+                    "is_triggered": False,
                     "is_recording": False,
                     "name": "",
+                    "color": None,
                 }
             )
+        if len(clips) > self.num_scenes:
+            del clips[self.num_scenes :]
 
-    def _query_song_scalar(self, address: str, timeout: float = 0.2) -> tuple[bool, Any]:
+    def _query_song_scalar(self, address: str, timeout: float = 0.4) -> tuple[bool, Any]:
         res = self.osc.query(address, timeout=timeout)
         if not res.get("ok"):
             return False, None
@@ -508,14 +555,119 @@ class AbletonSessionManager:
             return False, None
         return True, reply[0]
 
+    def _build_live_track_stub(
+        self,
+        idx: int,
+        name_str: str,
+        kind: str,
+        prev_track: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Build a true 1:1 track dict — never mislabel non-blueprint tracks as Model 12 channels."""
+        fam = infer_track_family(name_str)
+        if fam is not None:
+            color_int = fam["color_int"]
+            track: dict[str, Any] = {
+                "index": idx,
+                "role_id": fam["role_id"],
+                "base_name": fam["base_name"],
+                "layer": fam["layer"],
+                "name": name_str,
+                "short": fam["short"],
+                "subtitle": fam["subtitle"],
+                "kind": kind,
+                "can_be_armed": kind != "group",
+                "has_audio_output": kind != "midi",
+                "ext_in": fam["ext_in"],
+                "input_routing_type": "All Ins" if kind == "midi" else ("Ext. In" if kind == "audio" else ""),
+                "input_routing_channel": fam["ext_in"],
+                "available_input_routing_channels": [],
+                "color": fam["color"],
+                "color_int": color_int,
+                "arm": False,
+                "mute": False,
+                "solo": False,
+                "volume": UNITY_VOLUME,
+                "volume_db": 0.0,
+                "panning": 0.0,
+                "meter_left": 0.0,
+                "meter_right": 0.0,
+                "monitoring_state": MONITOR_AUTO if kind == "midi" else MONITOR_OFF,
+                "sub_role": fam["sub_role"],
+                "aux1_role": fam["aux1_role"],
+                "clips": _build_default_clips(self.num_scenes),
+            }
+        else:
+            is_group = kind == "group"
+            is_midi = kind == "midi"
+            color_int = _EXTRA_TRACK_PALETTE[idx % len(_EXTRA_TRACK_PALETTE)]
+            track = {
+                "index": idx,
+                "role_id": None,
+                "base_name": name_str,
+                "layer": 1,
+                "name": name_str,
+                "short": "GRP" if is_group else ("MIDI" if is_midi else f"TRK {idx + 1}"),
+                "subtitle": "GROUP" if is_group else ("MIDI" if is_midi else "AUDIO"),
+                "kind": kind,
+                "can_be_armed": not is_group,
+                "has_audio_output": not is_midi,
+                "ext_in": "All Ins" if is_midi else ("" if is_group else "Ext. In"),
+                "input_routing_type": "All Ins" if is_midi else ("" if is_group else "Ext. In"),
+                "input_routing_channel": "",
+                "available_input_routing_channels": [],
+                "color": _int_to_hex_color(color_int),
+                "color_int": color_int,
+                "arm": False,
+                "mute": False,
+                "solo": False,
+                "volume": UNITY_VOLUME,
+                "volume_db": 0.0,
+                "panning": 0.0,
+                "meter_left": 0.0,
+                "meter_right": 0.0,
+                "monitoring_state": MONITOR_AUTO if is_midi else MONITOR_OFF,
+                "sub_role": "na",
+                "aux1_role": "na",
+                "clips": _build_default_clips(self.num_scenes),
+            }
+        if prev_track and prev_track.get("index") == idx and prev_track.get("kind") == kind:
+            track["volume"] = prev_track.get("volume", UNITY_VOLUME)
+            track["volume_db"] = prev_track.get("volume_db", 0.0)
+            track["panning"] = prev_track.get("panning", 0.0)
+            track["monitoring_state"] = prev_track.get("monitoring_state", track["monitoring_state"])
+            track["input_routing_type"] = prev_track.get("input_routing_type", track["input_routing_type"])
+            track["input_routing_channel"] = prev_track.get("input_routing_channel", track["input_routing_channel"])
+            cached = self._routing_channels_cache.get((idx, kind))
+            if cached:
+                track["available_input_routing_channels"] = list(cached)
+        return track
+
     def _refresh_live_locked(self) -> None:
-        ok, tempo = self._query_song_scalar("/live/song/get/tempo", timeout=0.2)
-        if ok:
+        prev_by_idx = {t["index"]: t for t in self._tracks}
+
+        # Burst 1: song transport, signature, track count, and real scene names.
+        burst1_queries: list[tuple[str, list[Any]]] = [
+            ("/live/song/get/tempo", []),
+            ("/live/song/get/is_playing", []),
+            ("/live/song/get/record_mode", []),
+            ("/live/song/get/session_record", []),
+            ("/live/song/get/metronome", []),
+            ("/live/song/get/loop", []),
+            ("/live/song/get/signature_numerator", []),
+            ("/live/song/get/signature_denominator", []),
+            ("/live/song/get/current_song_time", []),
+            ("/live/song/get/num_tracks", []),
+            ("/live/song/get/num_scenes", []),
+            ("/live/song/get/scenes/name", []),
+        ]
+        b1 = self.osc.query_batch(burst1_queries, timeout=0.5)
+        b1_map = {r["address"]: r for r in b1 if r.get("ok") and r.get("reply")}
+
+        if "/live/song/get/tempo" in b1_map:
             try:
-                self._song["tempo"] = round(float(tempo), 2)
+                self._song["tempo"] = round(float(b1_map["/live/song/get/tempo"]["reply"][0]), 2)
             except (TypeError, ValueError):
                 pass
-
         for key, addr in (
             ("is_playing", "/live/song/get/is_playing"),
             ("record_mode", "/live/song/get/record_mode"),
@@ -523,157 +675,254 @@ class AbletonSessionManager:
             ("metronome", "/live/song/get/metronome"),
             ("loop", "/live/song/get/loop"),
         ):
-            ok_val, val = self._query_song_scalar(addr, timeout=0.16)
-            if ok_val:
-                self._song[key] = _to_bool(val)
+            if addr in b1_map:
+                self._song[key] = _to_bool(b1_map[addr]["reply"][0])
+        if "/live/song/get/signature_numerator" in b1_map and "/live/song/get/signature_denominator" in b1_map:
+            try:
+                sig_n = int(b1_map["/live/song/get/signature_numerator"]["reply"][0])
+                sig_d = int(b1_map["/live/song/get/signature_denominator"]["reply"][0])
+                if sig_n > 0 and sig_d > 0:
+                    self._song["time_signature"] = f"{sig_n}/{sig_d}"
+            except (TypeError, ValueError):
+                pass
+        if "/live/song/get/current_song_time" in b1_map:
+            try:
+                self._song["current_song_time"] = round(float(b1_map["/live/song/get/current_song_time"]["reply"][0]), 3)
+            except (TypeError, ValueError):
+                pass
 
-        ok_num, num_raw = self._query_song_scalar("/live/song/get/num_tracks", timeout=0.2)
-        if not ok_num:
+        if "/live/song/get/num_tracks" not in b1_map:
             return
         try:
-            num_tracks = max(0, min(64, int(num_raw)))
+            num_tracks = max(0, min(64, int(b1_map["/live/song/get/num_tracks"]["reply"][0])))
         except (TypeError, ValueError):
             return
+
+        total_scenes = self.num_scenes
+        if "/live/song/get/num_scenes" in b1_map:
+            try:
+                total_scenes = max(0, int(b1_map["/live/song/get/num_scenes"]["reply"][0]))
+            except (TypeError, ValueError):
+                total_scenes = self.num_scenes
+        visible_scenes = min(MAX_VISIBLE_SCENES, max(1, total_scenes)) if total_scenes > 0 else self.num_scenes
+        scene_names_reply = b1_map.get("/live/song/get/scenes/name", {}).get("reply") or []
+        new_scenes: list[dict[str, Any]] = []
+        for s_idx in range(visible_scenes):
+            raw_s_name = str(scene_names_reply[s_idx]).strip() if s_idx < len(scene_names_reply) and scene_names_reply[s_idx] is not None else ""
+            new_scenes.append({"index": s_idx, "name": raw_s_name or f"Scene {s_idx + 1}"})
+        self._scenes = new_scenes
+        self.num_scenes = len(new_scenes)
+
         if num_tracks == 0:
             self._tracks = []
+            self._routing_channels_cache.clear()
+            self._cached_track_count = 0
             return
 
-        # Try single bulk query first (`/live/song/get/track_data`).
-        props = (
-            "track.name",
-            "track.arm",
-            "track.mute",
-            "track.solo",
-            "track.volume",
-            "track.color",
-        )
+        if num_tracks != self._cached_track_count:
+            self._routing_channels_cache.clear()
+            self._cached_track_count = num_tracks
+
+        # Burst 2: safe `/live/song/get/track_data` (no track.volume / track.arm / output meters!).
         bulk = self.osc.query(
             "/live/song/get/track_data",
-            [0, num_tracks, *props],
-            timeout=0.35,
+            [0, num_tracks, *SAFE_TRACK_DATA_PROPS],
+            timeout=0.55,
         )
         new_tracks: list[dict[str, Any]] = []
-        if bulk.get("ok") and isinstance(bulk.get("reply"), list) and len(bulk["reply"]) == num_tracks * len(props):
+        expected_stride = 11 + 3 * max(0, total_scenes)
+        if bulk.get("ok") and isinstance(bulk.get("reply"), list) and expected_stride > 0 and len(bulk["reply"]) == num_tracks * expected_stride:
             flat = bulk["reply"]
-            stride = len(props)
             for idx in range(num_tracks):
-                base = idx * stride
-                name_val, arm_val, mute_val, solo_val, vol_val, color_val = flat[base : base + stride]
-                existing = (
-                    copy.deepcopy(self._tracks[idx])
-                    if idx < len(self._tracks)
-                    else (
-                        _blueprint_to_track(STUDIO_TRACK_BLUEPRINT[idx], self.num_scenes)
-                        if idx < len(STUDIO_TRACK_BLUEPRINT)
-                        else _make_extra_track(idx, num_scenes=self.num_scenes)
-                    )
-                )
-                vol = max(0.0, min(1.0, float(vol_val)))
-                existing["index"] = idx
-                existing["name"] = str(name_val)
-                fam = infer_track_family(existing["name"], existing)
-                if fam:
-                    existing.update(fam)
-                existing["arm"] = _to_bool(arm_val)
-                existing["mute"] = _to_bool(mute_val)
-                existing["solo"] = _to_bool(solo_val)
-                existing["volume"] = round(vol, 4)
-                existing["volume_db"] = volume_to_db(vol)
-                existing["color"] = _int_to_hex_color(color_val, existing["color"])
+                base = idx * expected_stride
+                (
+                    name_val,
+                    mute_val,
+                    solo_val,
+                    color_val,
+                    can_arm_val,
+                    has_aud_in_val,
+                    has_aud_out_val,
+                    has_midi_in_val,
+                    is_fold_val,
+                    playing_slot_raw,
+                    fired_slot_raw,
+                ) = flat[base : base + 11]
+
+                is_foldable = _to_bool(is_fold_val)
+                has_aud_in = _to_bool(has_aud_in_val)
+                has_aud_out = _to_bool(has_aud_out_val)
+                has_midi_in = _to_bool(has_midi_in_val)
+                can_be_armed = _to_bool(can_arm_val) and not is_foldable
+                kind = "group" if is_foldable else ("midi" if (has_midi_in and not has_aud_in) else "audio")
+                name_str = str(name_val)
+
+                track = self._build_live_track_stub(idx, name_str, kind, prev_by_idx.get(idx))
+                track["mute"] = _to_bool(mute_val)
+                track["solo"] = _to_bool(solo_val)
+                track["can_be_armed"] = can_be_armed
+                track["has_audio_output"] = has_aud_out
+                track["color"] = _int_to_hex_color(color_val, track["color"])
                 if isinstance(color_val, int):
-                    existing["color_int"] = color_val & 0xFFFFFF
-                self._ensure_track_clips_locked(existing)
-                new_tracks.append(existing)
+                    track["color_int"] = color_val & 0xFFFFFF
+
+                try:
+                    playing_slot_idx = int(playing_slot_raw)
+                except (TypeError, ValueError):
+                    playing_slot_idx = -1
+                try:
+                    fired_slot_idx = int(fired_slot_raw)
+                except (TypeError, ValueError):
+                    fired_slot_idx = -1
+
+                clip_names = flat[base + 11 : base + 11 + total_scenes]
+                clip_recs = flat[base + 11 + total_scenes : base + 11 + 2 * total_scenes]
+                clip_colors = flat[base + 11 + 2 * total_scenes : base + 11 + 3 * total_scenes]
+                self._ensure_track_clips_locked(track)
+                for s_idx in range(self.num_scenes):
+                    slot = track["clips"][s_idx]
+                    c_name = clip_names[s_idx] if s_idx < len(clip_names) else None
+                    c_rec = clip_recs[s_idx] if s_idx < len(clip_recs) else False
+                    c_col = clip_colors[s_idx] if s_idx < len(clip_colors) else None
+                    has_clip = c_name is not None
+                    is_rec = _to_bool(c_rec)
+                    slot["has_clip"] = has_clip
+                    slot["is_recording"] = is_rec
+                    slot["is_playing"] = (playing_slot_idx == s_idx) and not is_rec
+                    slot["is_triggered"] = fired_slot_idx == s_idx
+                    slot["name"] = (str(c_name) if c_name else f"Clip {s_idx + 1}") if has_clip else ""
+                    slot["color"] = _int_to_hex_color(c_col, "") if (has_clip and c_col is not None) else None
+                new_tracks.append(track)
         else:
-            # Fallback to per-track queries for compatibility with older/minimal OSC servers.
+            # Per-track pipelined fallback if `track_data` failed or returned unexpected length.
+            fb_queries: list[tuple[str, list[Any]]] = []
             for idx in range(num_tracks):
-                existing = (
-                    copy.deepcopy(self._tracks[idx])
-                    if idx < len(self._tracks)
-                    else (
-                        _blueprint_to_track(STUDIO_TRACK_BLUEPRINT[idx], self.num_scenes)
-                        if idx < len(STUDIO_TRACK_BLUEPRINT)
-                        else _make_extra_track(idx, num_scenes=self.num_scenes)
-                    )
-                )
-                existing["index"] = idx
-
-                r_name = self.osc.query("/live/track/get/name", [idx], timeout=0.12)
-                if r_name.get("ok"):
-                    vals = _strip_track_prefix(r_name["reply"], idx)
-                    if vals:
-                        existing["name"] = str(vals[0])
-                        fam = infer_track_family(existing["name"], existing)
-                        if fam:
-                            existing.update(fam)
-
-                for prop, addr in (
-                    ("arm", "/live/track/get/arm"),
-                    ("mute", "/live/track/get/mute"),
-                    ("solo", "/live/track/get/solo"),
+                for addr in (
+                    "/live/track/get/name",
+                    "/live/track/get/mute",
+                    "/live/track/get/solo",
+                    "/live/track/get/color",
+                    "/live/track/get/can_be_armed",
+                    "/live/track/get/has_audio_input",
+                    "/live/track/get/has_audio_output",
+                    "/live/track/get/has_midi_input",
+                    "/live/track/get/is_foldable",
                 ):
-                    r_p = self.osc.query(addr, [idx], timeout=0.12)
-                    if r_p.get("ok"):
-                        vals = _strip_track_prefix(r_p["reply"], idx)
-                        if vals:
-                            existing[prop] = _to_bool(vals[0])
+                    fb_queries.append((addr, [idx]))
+            fb_results = self.osc.query_batch(fb_queries, timeout=0.55)
+            fb_map: dict[tuple[str, int], list[Any]] = {}
+            for r in fb_results:
+                if r.get("ok") and r.get("args"):
+                    t_i = int(r["args"][0])
+                    fb_map[(r["address"], t_i)] = _strip_track_prefix(r["reply"], t_i)
+            for idx in range(num_tracks):
+                name_str = str((fb_map.get(("/live/track/get/name", idx)) or [f"Track {idx + 1}"])[0])
+                is_foldable = _to_bool((fb_map.get(("/live/track/get/is_foldable", idx)) or [0])[0])
+                has_aud_in = _to_bool((fb_map.get(("/live/track/get/has_audio_input", idx)) or [1])[0])
+                has_aud_out = _to_bool((fb_map.get(("/live/track/get/has_audio_output", idx)) or [1])[0])
+                has_midi_in = _to_bool((fb_map.get(("/live/track/get/has_midi_input", idx)) or [0])[0])
+                kind = "group" if is_foldable else ("midi" if (has_midi_in and not has_aud_in) else "audio")
+                track = self._build_live_track_stub(idx, name_str, kind, prev_by_idx.get(idx))
+                track["mute"] = _to_bool((fb_map.get(("/live/track/get/mute", idx)) or [0])[0])
+                track["solo"] = _to_bool((fb_map.get(("/live/track/get/solo", idx)) or [0])[0])
+                track["can_be_armed"] = _to_bool((fb_map.get(("/live/track/get/can_be_armed", idx)) or [not is_foldable])[0]) and not is_foldable
+                track["has_audio_output"] = has_aud_out
+                c_vals = fb_map.get(("/live/track/get/color", idx))
+                if c_vals:
+                    track["color"] = _int_to_hex_color(c_vals[0], track["color"])
+                    if isinstance(c_vals[0], int):
+                        track["color_int"] = c_vals[0] & 0xFFFFFF
+                self._ensure_track_clips_locked(track)
+                new_tracks.append(track)
 
-                r_vol = self.osc.query("/live/track/get/volume", [idx], timeout=0.12)
-                if r_vol.get("ok"):
-                    vals = _strip_track_prefix(r_vol["reply"], idx)
-                    if vals:
-                        try:
-                            vol = max(0.0, min(1.0, float(vals[0])))
-                            existing["volume"] = round(vol, 4)
-                            existing["volume_db"] = volume_to_db(vol)
-                        except (TypeError, ValueError):
-                            pass
-
-                self._ensure_track_clips_locked(existing)
-                new_tracks.append(existing)
-
-        # Optional per-track monitoring state & input routing channel queries (tolerant of omissions).
-        for track in new_tracks[:12]:
+        # Burst 3: mixer (volume, panning), safe arm, monitoring/routing, and safe audio meters.
+        b3_queries: list[tuple[str, list[Any]]] = []
+        for track in new_tracks:
             idx = track["index"]
-            r_mon = self.osc.query("/live/track/get/current_monitoring_state", [idx], timeout=0.08)
-            if r_mon.get("ok"):
-                vals = _strip_track_prefix(r_mon["reply"], idx)
-                if vals:
-                    try:
-                        mon = int(vals[0])
-                        if mon in (MONITOR_IN, MONITOR_AUTO, MONITOR_OFF):
-                            track["monitoring_state"] = mon
-                    except (TypeError, ValueError):
-                        pass
+            kind = track["kind"]
+            b3_queries.append(("/live/track/get/volume", [idx]))
+            b3_queries.append(("/live/track/get/panning", [idx]))
+            if track.get("can_be_armed"):
+                b3_queries.append(("/live/track/get/arm", [idx]))
+            if kind != "group":
+                b3_queries.append(("/live/track/get/current_monitoring_state", [idx]))
+                b3_queries.append(("/live/track/get/input_routing_type", [idx]))
+                b3_queries.append(("/live/track/get/input_routing_channel", [idx]))
+                if (idx, kind) not in self._routing_channels_cache:
+                    b3_queries.append(("/live/track/get/available_input_routing_channels", [idx]))
+            if track.get("has_audio_output"):
+                b3_queries.append(("/live/track/get/output_meter_left", [idx]))
+                b3_queries.append(("/live/track/get/output_meter_right", [idx]))
 
-            r_ch = self.osc.query("/live/track/get/input_routing_channel", [idx], timeout=0.08)
-            if r_ch.get("ok"):
-                vals = _strip_track_prefix(r_ch["reply"], idx)
-                if vals and vals[0]:
+        b3_results = self.osc.query_batch(b3_queries, timeout=0.55)
+        for r in b3_results:
+            if not r.get("ok") or not r.get("args"):
+                continue
+            addr = r["address"]
+            t_idx = int(r["args"][0])
+            if t_idx < 0 or t_idx >= len(new_tracks):
+                continue
+            track = new_tracks[t_idx]
+            vals = _strip_track_prefix(r["reply"], t_idx)
+            if not vals:
+                continue
+            if addr == "/live/track/get/volume":
+                try:
+                    vol = max(0.0, min(1.0, float(vals[0])))
+                    track["volume"] = round(vol, 4)
+                    track["volume_db"] = volume_to_db(vol)
+                except (TypeError, ValueError):
+                    pass
+            elif addr == "/live/track/get/panning":
+                try:
+                    track["panning"] = round(max(-1.0, min(1.0, float(vals[0]))), 3)
+                except (TypeError, ValueError):
+                    pass
+            elif addr == "/live/track/get/arm":
+                track["arm"] = _to_bool(vals[0])
+            elif addr == "/live/track/get/current_monitoring_state":
+                try:
+                    mon = int(vals[0])
+                    if mon in (MONITOR_IN, MONITOR_AUTO, MONITOR_OFF):
+                        track["monitoring_state"] = mon
+                except (TypeError, ValueError):
+                    pass
+            elif addr == "/live/track/get/input_routing_type":
+                track["input_routing_type"] = str(vals[0])
+            elif addr == "/live/track/get/input_routing_channel":
+                if vals[0]:
                     track["input_routing_channel"] = str(vals[0])
+            elif addr == "/live/track/get/available_input_routing_channels":
+                ch_list = [str(x) for x in vals if x is not None and str(x).strip()]
+                self._routing_channels_cache[(t_idx, track["kind"])] = ch_list
+                track["available_input_routing_channels"] = list(ch_list)
+            elif addr == "/live/track/get/output_meter_left":
+                try:
+                    track["meter_left"] = round(max(0.0, min(1.0, float(vals[0]))), 4)
+                except (TypeError, ValueError):
+                    pass
+            elif addr == "/live/track/get/output_meter_right":
+                try:
+                    track["meter_right"] = round(max(0.0, min(1.0, float(vals[0]))), 4)
+                except (TypeError, ValueError):
+                    pass
 
-            # Check first `num_scenes` clip slots with tight localhost timeout.
-            for slot_idx in range(self.num_scenes):
-                r_clip = self.osc.query("/live/clip_slot/get/has_clip", [idx, slot_idx], timeout=0.06)
-                if r_clip.get("ok"):
-                    vals = _strip_slot_prefix(r_clip["reply"], idx, slot_idx)
-                    if vals:
-                        has_clip = _to_bool(vals[0])
-                        slot = track["clips"][slot_idx]
-                        slot["has_clip"] = has_clip
-                        if not has_clip:
-                            slot["is_playing"] = False
-                            slot["is_recording"] = False
-                            slot["name"] = ""
-                        elif not slot["name"]:
-                            slot["name"] = f"Clip {slot_idx + 1}"
+        for track in new_tracks:
+            cached = self._routing_channels_cache.get((track["index"], track["kind"]))
+            if cached and not track.get("available_input_routing_channels"):
+                track["available_input_routing_channels"] = list(cached)
+            if not track.get("can_be_armed"):
+                track["arm"] = False
+            if not track.get("has_audio_output"):
+                track["meter_left"] = 0.0
+                track["meter_right"] = 0.0
 
         self._tracks = new_tracks
 
     def get_state(self, refresh_live: bool = True) -> dict[str, Any]:
         with self._lock:
             if refresh_live:
-                ping = self.osc.ping(timeout=0.18)
+                ping = self.osc.ping(timeout=0.4)
                 self._osc_reachable = bool(ping.get("reachable"))
                 self._ableton_version = ping.get("version")
                 if self._osc_reachable:
@@ -866,15 +1115,22 @@ class AbletonSessionManager:
             }
 
     def setup_studio_tracks(self, preset: str = "full_band") -> dict[str, Any]:
-        """Non-destructively create/align the 9 Model 12 + MIDI tracks and apply a preset."""
+        """Non-destructively create/align the 9 Model 12 + MIDI tracks and apply a preset.
+
+        Detects Ableton Live's MIDI-first default Live Set (`1-MIDI`, `2-MIDI`, `3-Audio`, `4-Audio`)
+        and inserts real Audio tracks at `0..7` instead of renaming MIDI tracks in-place.
+        """
         preset_key = preset if preset in SESSION_PRESETS else "full_band"
         osc_results: list[dict[str, Any]] = []
 
         with self._lock:
-            ping = self.osc.ping(timeout=0.18)
+            ping = self.osc.ping(timeout=0.45)
             live = bool(ping.get("reachable"))
             self._osc_reachable = live
             self._ableton_version = ping.get("version")
+
+            if live:
+                self._refresh_live_locked()
 
             present_roles = {t.get("role_id") for t in self._tracks if t.get("role_id")}
             required_roles = {bp["role_id"] for bp in STUDIO_TRACK_BLUEPRINT}
@@ -898,6 +1154,10 @@ class AbletonSessionManager:
                         if live and bp["kind"] == "audio":
                             self._try_route_audio_input_locked(idx, bp["ext_in"], osc_results)
                 p_res = self._apply_preset_locked(preset_key, osc_results)
+                if live:
+                    time.sleep(0.12)
+                    self._routing_channels_cache.clear()
+                    self._refresh_live_locked()
                 return {
                     "ok": True,
                     "preset": preset_key,
@@ -907,18 +1167,31 @@ class AbletonSessionManager:
                     "state": self._snapshot_locked(),
                 }
 
-            existing_count = 0
-            if live:
-                ok_num, num_raw = self._query_song_scalar("/live/song/get/num_tracks", timeout=0.2)
-                if ok_num:
-                    try:
-                        existing_count = max(0, int(num_raw))
-                    except (TypeError, ValueError):
-                        existing_count = 0
-
-            # Append any missing tracks up to index 8 (never delete user tracks).
             target_total = len(STUDIO_TRACK_BLUEPRINT)
-            if existing_count < target_total:
+            created_any = False
+            if live:
+                cur_kinds = [str(t.get("kind") or "audio") for t in self._tracks]
+                for bp in STUDIO_TRACK_BLUEPRINT:
+                    idx = bp["index"]
+                    desired_kind = bp["kind"]
+                    addr = (
+                        "/live/song/create_midi_track"
+                        if desired_kind == "midi"
+                        else "/live/song/create_audio_track"
+                    )
+                    if idx >= len(cur_kinds):
+                        osc_results.append(self.osc.send(addr, [-1]))
+                        cur_kinds.append(desired_kind)
+                        created_any = True
+                    elif cur_kinds[idx] != desired_kind:
+                        # Never rename Ableton's default 1-MIDI / 2-MIDI into Audio tracks!
+                        osc_results.append(self.osc.send(addr, [idx]))
+                        cur_kinds.insert(idx, desired_kind)
+                        created_any = True
+                if created_any:
+                    time.sleep(0.14)
+            else:
+                existing_count = len(self._tracks)
                 for idx in range(existing_count, target_total):
                     bp = STUDIO_TRACK_BLUEPRINT[idx]
                     addr = (
@@ -949,10 +1222,146 @@ class AbletonSessionManager:
 
             # Apply requested preset arming & metronome.
             p_res = self._apply_preset_locked(preset_key, osc_results)
+            if live:
+                time.sleep(0.12)
+                self._routing_channels_cache.clear()
+                self._refresh_live_locked()
             return {
                 "ok": True,
                 "preset": preset_key,
                 "live": live,
+                "osc_results": p_res,
+                "state": self._snapshot_locked(),
+            }
+
+    def start_new_session(
+        self,
+        preset: str = "full_band",
+        tempo: float | None = None,
+        force_clear: bool = False,
+    ) -> dict[str, Any]:
+        """Reset Ableton Live (or shadow state) to a brand-new 9-track Model 12 session + 4 scenes."""
+        preset_key = preset if preset in SESSION_PRESETS else "full_band"
+        osc_results: list[dict[str, Any]] = []
+
+        with self._lock:
+            ping = self.osc.ping(timeout=0.45)
+            live = bool(ping.get("reachable"))
+            self._osc_reachable = live
+            self._ableton_version = ping.get("version")
+
+            if live:
+                self._refresh_live_locked()
+                clip_count = sum(
+                    1
+                    for t in self._tracks
+                    for c in (t.get("clips") or [])
+                    if c.get("has_clip")
+                )
+                if clip_count > 0 and not force_clear:
+                    return {
+                        "ok": False,
+                        "needs_confirm": True,
+                        "clip_count": clip_count,
+                        "live": True,
+                        "error": (
+                            f"Current Ableton Live Set contains {clip_count} clip(s). "
+                            "Confirm to clear and start a fresh 9-track Model 12 session "
+                            "(Undoable with Cmd+Z in Ableton)."
+                        ),
+                        "state": self._snapshot_locked(),
+                    }
+
+                # Stop playback & recording cleanly before rebuilding.
+                osc_results.append(self.osc.send("/live/song/stop_playing", []))
+                osc_results.append(self.osc.send("/live/song/stop_all_clips", []))
+                osc_results.append(self.osc.send("/live/song/set/record_mode", [0]))
+                osc_results.append(self.osc.send("/live/song/set/session_record", [0]))
+
+                ok_num, num_raw = self._query_song_scalar("/live/song/get/num_tracks", timeout=0.4)
+                old_num = int(num_raw) if ok_num else len(self._tracks)
+
+                # Create 1 fresh audio track at the end so deleting old tracks never leaves 0 tracks.
+                osc_results.append(self.osc.send("/live/song/create_audio_track", [-1]))
+                for idx in range(old_num - 1, -1, -1):
+                    osc_results.append(self.osc.send("/live/song/delete_track", [idx]))
+
+                # Build the remaining 7 audio tracks + 1 MIDI Drum Rack track (total = 9).
+                for bp in STUDIO_TRACK_BLUEPRINT[1:]:
+                    addr = (
+                        "/live/song/create_midi_track"
+                        if bp["kind"] == "midi"
+                        else "/live/song/create_audio_track"
+                    )
+                    osc_results.append(self.osc.send(addr, [-1]))
+
+                # Align scenes to the 4 default Studio Rig scenes.
+                target_scenes = len(DEFAULT_SCENE_NAMES)
+                ok_sc, sc_raw = self._query_song_scalar("/live/song/get/num_scenes", timeout=0.4)
+                old_scenes = int(sc_raw) if ok_sc else len(self._scenes)
+                if old_scenes < target_scenes:
+                    for _ in range(old_scenes, target_scenes):
+                        osc_results.append(self.osc.send("/live/song/create_scene", [-1]))
+                elif old_scenes > target_scenes:
+                    for s_idx in range(old_scenes - 1, target_scenes - 1, -1):
+                        osc_results.append(self.osc.send("/live/song/delete_scene", [s_idx]))
+                time.sleep(0.16)
+
+                for s_idx, s_name in enumerate(DEFAULT_SCENE_NAMES):
+                    osc_results.append(self.osc.send("/live/scene/set/name", [s_idx, s_name]))
+
+                for bp in STUDIO_TRACK_BLUEPRINT:
+                    idx = bp["index"]
+                    osc_results.append(self.osc.send("/live/track/set/name", [idx, bp["name"]]))
+                    osc_results.append(self.osc.send("/live/track/set/color", [idx, bp["color_int"]]))
+                    osc_results.append(
+                        self.osc.send("/live/track/set/current_monitoring_state", [idx, bp["default_monitor"]])
+                    )
+                    osc_results.append(self.osc.send("/live/track/set/volume", [idx, UNITY_VOLUME]))
+                    osc_results.append(self.osc.send("/live/track/set/panning", [idx, 0.0]))
+                    osc_results.append(self.osc.send("/live/track/set/mute", [idx, 0]))
+                    osc_results.append(self.osc.send("/live/track/set/solo", [idx, 0]))
+                    if bp["kind"] == "audio":
+                        self._try_route_audio_input_locked(idx, bp["ext_in"], osc_results)
+
+                if tempo is not None:
+                    bpm = max(40.0, min(260.0, round(float(tempo), 2)))
+                    self._song["tempo"] = bpm
+                    osc_results.append(self.osc.send("/live/song/set/tempo", [bpm]))
+
+                self.num_scenes = target_scenes
+                self._scenes = [{"index": i, "name": DEFAULT_SCENE_NAMES[i]} for i in range(target_scenes)]
+                self._tracks = [_blueprint_to_track(bp, target_scenes) for bp in STUDIO_TRACK_BLUEPRINT]
+                self._reindex_tracks_locked()
+                p_res = self._apply_preset_locked(preset_key, osc_results)
+                time.sleep(0.14)
+                self._routing_channels_cache.clear()
+                self._refresh_live_locked()
+                return {
+                    "ok": True,
+                    "live": True,
+                    "preset": preset_key,
+                    "osc_results": p_res,
+                    "state": self._snapshot_locked(),
+                }
+
+            # Offline shadow reset.
+            self._song["is_playing"] = False
+            self._song["record_mode"] = False
+            self._song["session_record"] = False
+            self._song["current_song_time"] = 0.0
+            if tempo is not None:
+                self._song["tempo"] = max(40.0, min(260.0, round(float(tempo), 2)))
+            target_scenes = len(DEFAULT_SCENE_NAMES)
+            self.num_scenes = target_scenes
+            self._scenes = [{"index": i, "name": DEFAULT_SCENE_NAMES[i]} for i in range(target_scenes)]
+            self._tracks = [_blueprint_to_track(bp, target_scenes) for bp in STUDIO_TRACK_BLUEPRINT]
+            self._reindex_tracks_locked()
+            p_res = self._apply_preset_locked(preset_key, osc_results)
+            return {
+                "ok": True,
+                "live": False,
+                "preset": preset_key,
                 "osc_results": p_res,
                 "state": self._snapshot_locked(),
             }
@@ -1015,6 +1424,10 @@ class AbletonSessionManager:
                 )
                 if arm_val:
                     osc_results.append(self.osc.send("/live/track/set/arm", [new_idx, 1]))
+                if self._osc_reachable:
+                    time.sleep(0.12)
+                    self._routing_channels_cache.clear()
+                    self._refresh_live_locked()
                 return {"ok": True, "action": action, "osc_results": osc_results, "state": self._snapshot_locked()}
 
             raw_idx = body.get("track_index")
@@ -1028,16 +1441,36 @@ class AbletonSessionManager:
             track = self._tracks[track_idx]
 
             if action == "duplicate":
-                return self.duplicate_track(
+                dup_res = self.duplicate_track(
                     track_idx,
                     include_clips=_to_bool(body.get("include_clips", False)),
                     layer_label=str(body.get("layer_label") or "").strip() or None,
                 )
+                if self._osc_reachable:
+                    time.sleep(0.12)
+                    self._routing_channels_cache.clear()
+                    self._refresh_live_locked()
+                    dup_res["state"] = self._snapshot_locked()
+                return dup_res
+
+            if action == "delete":
+                if len(self._tracks) <= 1:
+                    raise ValueError("Cannot delete the last remaining track.")
+                osc_results.append(self.osc.send("/live/song/delete_track", [track_idx]))
+                del self._tracks[track_idx]
+                self._reindex_tracks_locked()
+                self._active_preset = None
+                if self._osc_reachable:
+                    time.sleep(0.12)
+                    self._routing_channels_cache.clear()
+                    self._refresh_live_locked()
+                return {"ok": True, "action": action, "deleted_index": track_idx, "osc_results": osc_results, "state": self._snapshot_locked()}
 
             if action == "stop_clips":
                 osc_results.append(self.osc.send("/live/track/stop_all_clips", [track_idx]))
                 for slot in track["clips"]:
                     slot["is_playing"] = False
+                    slot["is_triggered"] = False
                     slot["is_recording"] = False
                 return {"ok": True, "action": action, "osc_results": osc_results, "state": self._snapshot_locked()}
 
@@ -1112,6 +1545,13 @@ class AbletonSessionManager:
                         track["layer"] = 1
                 osc_results.append(self.osc.send("/live/track/set/name", [track_idx, track["name"]]))
 
+            if "input_routing_type" in body:
+                rt_str = str(body["input_routing_type"] or "").strip()
+                if rt_str:
+                    track["input_routing_type"] = rt_str
+                    osc_results.append(self.osc.send("/live/track/set/input_routing_type", [track_idx, rt_str]))
+                    self._routing_channels_cache.pop((track_idx, track["kind"]), None)
+
             if "input_routing_channel" in body:
                 ch_str = str(body["input_routing_channel"] or "").strip()
                 if ch_str:
@@ -1174,14 +1614,73 @@ class AbletonSessionManager:
                 osc_results.append(self.osc.send("/live/song/tap_tempo", []))
             elif action == "undo":
                 osc_results.append(self.osc.send("/live/song/undo", []))
+            elif action == "redo":
+                osc_results.append(self.osc.send("/live/song/redo", []))
             elif action == "capture_midi":
                 osc_results.append(self.osc.send("/live/song/capture_midi", []))
             elif action == "stop_all_clips":
                 for track in self._tracks:
                     for slot in track["clips"]:
                         slot["is_playing"] = False
+                        slot["is_triggered"] = False
                         slot["is_recording"] = False
                 osc_results.append(self.osc.send("/live/song/stop_all_clips", []))
+            elif action == "create_scene":
+                if len(self._scenes) >= MAX_VISIBLE_SCENES:
+                    raise ValueError(f"Maximum {MAX_VISIBLE_SCENES} visible scenes reached.")
+                osc_results.append(self.osc.send("/live/song/create_scene", [-1]))
+                new_idx = len(self._scenes)
+                s_name = str(body.get("name") or f"Scene {new_idx + 1}").strip() or f"Scene {new_idx + 1}"
+                self._scenes.append({"index": new_idx, "name": s_name})
+                self.num_scenes = len(self._scenes)
+                for track in self._tracks:
+                    self._ensure_track_clips_locked(track)
+                osc_results.append(self.osc.send("/live/scene/set/name", [new_idx, s_name]))
+            elif action == "rename_scene":
+                try:
+                    scene_idx = int(body.get("scene_index"))
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("scene_index must be an integer.") from exc
+                if scene_idx < 0 or scene_idx >= len(self._scenes):
+                    raise ValueError(f"scene_index {scene_idx} out of range.")
+                clean_name = str(body.get("name") or "").strip()
+                if not clean_name:
+                    raise ValueError("Scene name must not be empty.")
+                self._scenes[scene_idx]["name"] = clean_name[:40]
+                osc_results.append(self.osc.send("/live/scene/set/name", [scene_idx, self._scenes[scene_idx]["name"]]))
+            elif action == "stop_clip":
+                try:
+                    track_idx = int(body.get("track_index"))
+                    slot_idx = int(body.get("clip_slot"))
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("track_index and clip_slot must be integers.") from exc
+                if track_idx < 0 or track_idx >= len(self._tracks):
+                    raise ValueError(f"track_index {track_idx} out of range.")
+                if slot_idx < 0 or slot_idx >= self.num_scenes:
+                    raise ValueError(f"clip_slot {slot_idx} out of range.")
+                osc_results.append(self.osc.send("/live/clip_slot/stop", [track_idx, slot_idx]))
+                slot = self._tracks[track_idx]["clips"][slot_idx]
+                slot["is_playing"] = False
+                slot["is_triggered"] = False
+                slot["is_recording"] = False
+            elif action == "delete_clip":
+                try:
+                    track_idx = int(body.get("track_index"))
+                    slot_idx = int(body.get("clip_slot"))
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("track_index and clip_slot must be integers.") from exc
+                if track_idx < 0 or track_idx >= len(self._tracks):
+                    raise ValueError(f"track_index {track_idx} out of range.")
+                if slot_idx < 0 or slot_idx >= self.num_scenes:
+                    raise ValueError(f"clip_slot {slot_idx} out of range.")
+                osc_results.append(self.osc.send("/live/track/delete_clip", [track_idx, slot_idx]))
+                slot = self._tracks[track_idx]["clips"][slot_idx]
+                slot["has_clip"] = False
+                slot["is_playing"] = False
+                slot["is_triggered"] = False
+                slot["is_recording"] = False
+                slot["name"] = ""
+                slot["color"] = None
             elif action == "set_count_in":
                 try:
                     bars = int(body.get("bars", 2))

@@ -359,6 +359,15 @@ def test_intent_new_ableton_session_commands() -> None:
     )
     assert ("/live/track/set/arm", [5, 1]) in [(a["address"], a["args"]) for a in shifted["osc_actions"]]
 
+    open_ab = parse_studio_command("open ableton and start a new ableton session")
+    assert "open_ableton_session" in open_ab["intents"]
+    assert open_ab["pipeline_actions"][0]["action"] == "open_ableton_session"
+    assert open_ab["pipeline_actions"][0]["params"]["build_rig"] is True
+
+    launch_only = parse_studio_command("launch ableton")
+    assert "open_ableton_session" in launch_only["intents"]
+    assert launch_only["pipeline_actions"][0]["params"]["build_rig"] is False
+
 
 def test_execute_command_dry_run() -> None:
     client = AbletonOSCClient(dry_run=True)

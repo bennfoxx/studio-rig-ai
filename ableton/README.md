@@ -32,10 +32,15 @@ In Ableton Live → **Settings (`Cmd + ,`) → Link, Tempo & MIDI**:
 | Endpoint | Method | Purpose |
 |---|---|---|
 | `/api/status` | `GET` | OSC ping, local Whisper STT backends, audio inputs, OpenClaw probe |
-| `/api/ableton/state` | `GET` | Live 2-way snapshot of song transport, 4 scenes, tracks, monitoring, and clip slots |
+| `/api/ableton/state` | `GET` | Live 2-way snapshot of song transport, scenes, tracks, panning, meters, routing, monitoring, and clip slots |
+| `/api/ableton/diagnostics` | `GET` | Non-destructive Ableton Live + `AbletonOSC` + UDP `11000` + log diagnostics (`?hardware=1` adds USB/CoreAudio) |
+| `/api/ableton/install-osc` | `POST` | Download/repair upstream `AbletonOSC` into User Library, custom `Library.cfg`, and writable app bundle |
+| `/api/ableton/test` | `POST` | Send `/live/test` + `/live/application/get/version` to verify 2-way OSC link |
+| `/api/ableton/launch` | `POST` | Auto-install `AbletonOSC` if missing, open Ableton Live, and wait for UDP `11000` |
+| `/api/ableton/new-session` | `POST` | Launch Ableton if closed and build a fresh 9-track Model 12 session + 4 named scenes (with clip-clear confirm) |
 | `/api/ableton/setup-rig` | `POST` | Build/align 9 Model 12 + MIDI tracks (`mode: "setup"`) or apply arming preset (`mode: "preset"`) |
-| `/api/ableton/track` | `POST` | Update `arm`, `mute`, `solo`, `volume`, `panning`, `monitoring_state`, `name`, `stop_clips`, or create audio/MIDI tracks |
-| `/api/ableton/transport` | `POST` | `play`, `stop`, `arrangement_record`, `session_record`, `metronome`, `loop`, `set_tempo`, `tap_tempo`, `undo`, `capture_midi`, `stop_all_clips`, `set_count_in`, `fire_scene`, `fire_clip` |
+| `/api/ableton/track` | `POST` | Update `arm`, `mute`, `solo`, `volume`, `panning`, `monitoring_state`, `input_routing_type`, `input_routing_channel`, `name`, `stop_clips`, `duplicate`, `delete`, or create audio/MIDI tracks |
+| `/api/ableton/transport` | `POST` | `play`, `stop`, `arrangement_record`, `session_record`, `metronome`, `loop`, `set_tempo`, `tap_tempo`, `undo`, `redo`, `capture_midi`, `stop_all_clips`, `set_count_in`, `fire_scene`, `create_scene`, `rename_scene`, `fire_clip`, `stop_clip`, `delete_clip` |
 | `/api/command` | `POST` | Deterministic natural-language command execution (OSC + MIDI + pipeline actions) |
 | `/api/ptt` | `POST` | RMS-gated close-talk WAV transcription (`mlx-whisper` + fallback) and command execution |
 | `/api/drum-capture` | `POST` | Beatbox/doumbek WAV onset-to-MIDI, demo beat, or custom step-grid `notes` pushed to Track 9 |

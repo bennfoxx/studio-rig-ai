@@ -34,11 +34,18 @@ const state = {
   clockTimer: 0,
   vuTimer: 0,
   pollTimer: 0,
+  pollInFlight: false,
+  pollIntervalMs: 1500,
+  diagTimer: 0,
+  diagInFlight: false,
   statusTimer: 0,
   draggingTrackIdx: null,
+  panningTrackIdx: null,
   selectedTrackIdx: 0,
   volThrottleTimers: new Map(),
+  panThrottleTimers: new Map(),
   renamingTrackIdx: null,
+  diagnostics: null,
   loopState: { 1: "idle", 2: "idle" },
   mlPatch: 1,
   rcMemory: 1,
@@ -197,16 +204,26 @@ function applySessionState(payload) {
   if (!payload || !payload.ok) return;
   const prevTracks = new Map(state.session.tracks.map((t) => [t.index, t]));
   const nextTracks = (payload.tracks || []).map((t) => {
-    if (state.draggingTrackIdx === t.index && prevTracks.has(t.index)) {
+    if (prevTracks.has(t.index)) {
       const prev = prevTracks.get(t.index);
-      return { ...t, volume: prev.volume, volume_db: prev.volume_db };
+      const patched = { ...t };
+      if (state.draggingTrackIdx === t.index) {
+        patched.volume = prev.volume;
+        patched.volume_db = prev.volume_db;
+      }
+      if (state.panningTrackIdx === t.index) {
+        patched.panning = prev.panning;
+      }
+      return patched;
     }
     return t;
   });
 
+  const wasReachable = Boolean(state.session.osc_reachable);
   state.session = {
     synced: Boolean(payload.synced),
     osc_reachable: Boolean(payload.osc_reachable),
+    ableton_version: payload.ableton_version || null,
     dry_run: Boolean(payload.dry_run),
     active_preset: payload.active_preset || null,
     song: { ...state.session.song, ...(payload.song || {}) },
@@ -216,29 +233,255 @@ function applySessionState(payload) {
   };
 
   syncConnectionPill();
+  syncDiagBannerVisibility();
+  if (wasReachable !== state.session.osc_reachable) {
+    rescheduleAbletonPolling();
+    if (!state.session.osc_reachable) fetchAbletonDiagnostics();
+  }
   syncTransportUi();
   renderPresets();
-  if (state.renamingTrackIdx === null && state.draggingTrackIdx === null) {
+  if (
+    state.renamingTrackIdx === null &&
+    state.draggingTrackIdx === null &&
+    state.panningTrackIdx === null
+  ) {
     renderConsole();
   } else {
     syncTrackButtonsOnly();
+    updateLiveMetersOnly();
   }
   renderHudArmStrip();
   syncClockTimer();
 }
 
+function panToLabel(pan) {
+  const p = Number(pan) || 0;
+  if (Math.abs(p) < 0.025) return "C";
+  const pct = Math.round(Math.abs(p) * 50);
+  return p < 0 ? `${pct}L` : `${pct}R`;
+}
+
+function syncDiagBannerVisibility() {
+  const banner = qs("#ableton-diag-banner");
+  if (!banner) return;
+  if (state.session.osc_reachable) {
+    banner.classList.add("hidden");
+  } else {
+    banner.classList.remove("hidden");
+  }
+}
+
+function renderDiagnosticsBanner(diag) {
+  if (!diag || !diag.ok) return;
+  state.diagnostics = diag;
+  const headline = qs("#diag-headline");
+  const chipsEl = qs("#diag-chips");
+  const stepsEl = qs("#diag-steps");
+  const logEl = qs("#diag-log");
+  if (headline) headline.textContent = diag.headline || "Ableton Live offline";
+  if (chipsEl) {
+    const chips = [
+      { label: diag.primary_app ? `APP: ${diag.primary_app.replace(".app", "")}` : "APP: MISSING", cls: diag.primary_app ? "ok" : "bad" },
+      { label: diag.script_installed ? "ABLETONOSC: OK" : "ABLETONOSC: MISSING", cls: diag.script_installed ? "ok" : "bad" },
+      { label: diag.ableton_running ? "LIVE: RUNNING" : "LIVE: CLOSED", cls: diag.ableton_running ? "ok" : "warn" },
+      {
+        label: diag.connected ? "UDP 11000: LIVE" : diag.udp_11000_listening === true ? "UDP 11000: OPEN" : "UDP 11000: OFF",
+        cls: diag.connected ? "ok" : diag.udp_11000_listening === true ? "warn" : "bad",
+      },
+    ];
+    chipsEl.innerHTML = chips.map((c) => `<span class="diag-chip ${c.cls}">${escHtml(c.label)}</span>`).join("");
+  }
+  if (stepsEl) {
+    stepsEl.innerHTML = (diag.steps || []).map((s) => `<li>${escHtml(s)}</li>`).join("");
+  }
+  if (logEl) {
+    const errLine = diag.last_osc_error || (diag.osc_log_tail && diag.osc_log_tail[diag.osc_log_tail.length - 1]) || (diag.live_log_errors && diag.live_log_errors[diag.live_log_errors.length - 1]) || "";
+    if (errLine) {
+      logEl.textContent = errLine;
+      logEl.classList.remove("hidden");
+    } else {
+      logEl.classList.add("hidden");
+    }
+  }
+  syncDiagBannerVisibility();
+}
+
+async function fetchAbletonDiagnostics() {
+  if (state.diagInFlight) return;
+  state.diagInFlight = true;
+  try {
+    const res = await fetch("/api/ableton/diagnostics", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    renderDiagnosticsBanner(data);
+  } catch {
+    // Bridge unreachable.
+  } finally {
+    state.diagInFlight = false;
+  }
+}
+
+async function openAbletonLive(buildRig = false) {
+  const btn = qs("#btn-diag-open-ableton");
+  if (btn) { btn.disabled = true; btn.textContent = "OPENING…"; }
+  toast("Launching Ableton Live and waiting for AbletonOSC (UDP 11000)…");
+  try {
+    const res = await fetch("/api/ableton/launch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ use_template: true, wait_for_osc: true, build_rig: Boolean(buildRig) }),
+    });
+    const data = await res.json();
+    if (data.diagnostics) renderDiagnosticsBanner(data.diagnostics);
+    if (data.state) applySessionState(data.state);
+    if (!res.ok || !data.ok) {
+      toast(`Could not open Ableton Live: ${data.launch?.error || data.error || "Unknown error"}`);
+      return;
+    }
+    if (data.launch && data.launch.osc_reachable) {
+      toast(`Ableton Live ${data.launch.ableton_version || ""} connected 1:1!`);
+    } else {
+      toast(`Opened ${data.launch?.app || "Ableton Live"}. Select Control Surface = AbletonOSC if prompted.`);
+    }
+  } catch (err) {
+    toast(`Launch failed: ${err.message}`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "OPEN ABLETON"; }
+  }
+}
+
+async function startNewAbletonSession(forceClear = false) {
+  const btns = [qs("#btn-new-session"), qs("#btn-diag-new-session")].filter(Boolean);
+  btns.forEach((b) => { b.disabled = true; });
+  toast("Starting new 9-track Ableton Live session…");
+  try {
+    const res = await fetch("/api/ableton/new-session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        preset: state.session.active_preset || "full_band",
+        force_clear: Boolean(forceClear),
+        allow_shadow: true,
+      }),
+    });
+    const data = await res.json();
+    if (data.diagnostics) renderDiagnosticsBanner(data.diagnostics);
+    if (data.state) applySessionState(data.state);
+
+    if (data.needs_confirm && !forceClear) {
+      const ok = window.confirm(
+        `Your current Ableton Live Set has ${data.clip_count} clip(s).\n\n` +
+        `Clear all tracks and start a fresh 9-track Model 12 session?\n` +
+        `(Undoable with Cmd+Z in Ableton.)`
+      );
+      if (ok) {
+        btns.forEach((b) => { b.disabled = false; });
+        return startNewAbletonSession(true);
+      }
+      toast("New session cancelled — current clips kept.");
+      return;
+    }
+
+    if (!data.osc_reachable && data.launched) {
+      toast("Ableton Live opened, waiting for Control Surface = AbletonOSC. See banner above.");
+      return;
+    }
+    if (!res.ok || !data.ok) {
+      toast(`New session failed: ${data.error || `HTTP ${res.status}`}`);
+      return;
+    }
+    toast(
+      data.live
+        ? "Fresh 9-track Model 12 session ready in Ableton Live (Monitor OFF on Ch 1–10)."
+        : "Shadow session reset to 9 Model 12 tracks (open Ableton to sync live)."
+    );
+  } catch (err) {
+    toast(`New session error: ${err.message}`);
+  } finally {
+    btns.forEach((b) => { b.disabled = false; });
+  }
+}
+
+async function installOrRepairAbletonOsc() {
+  const btn = qs("#btn-diag-install-osc");
+  if (btn) { btn.disabled = true; btn.textContent = "INSTALLING…"; }
+  toast("Installing / repairing AbletonOSC Remote Script…");
+  try {
+    const res = await fetch("/api/ableton/install-osc", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    const data = await res.json();
+    if (data.diagnostics) renderDiagnosticsBanner(data.diagnostics);
+    if (!res.ok || !data.ok) {
+      toast(`AbletonOSC install failed: ${data.error || `HTTP ${res.status}`}`);
+      return;
+    }
+    toast(data.message || "AbletonOSC installed. Restart Ableton Live if it is open.");
+  } catch (err) {
+    toast(`Install error: ${err.message}`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "INSTALL / REPAIR ABLETONOSC"; }
+  }
+}
+
+async function testAbletonLink() {
+  const btn = qs("#btn-diag-test-osc");
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch("/api/ableton/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    const data = await res.json();
+    if (data.diagnostics) renderDiagnosticsBanner(data.diagnostics);
+    if (data.state) applySessionState(data.state);
+    if (data.ok) {
+      toast(`AbletonOSC 1:1 link confirmed (Live ${data.test?.version || ""}) — check Live status bar.`);
+    } else {
+      toast(`AbletonOSC not responding yet: ${data.diagnostics?.headline || "check banner steps"}`);
+    }
+  } catch (err) {
+    toast(`Link test failed: ${err.message}`);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function rescheduleAbletonPolling() {
+  const desired = state.session.osc_reachable ? 450 : 1500;
+  if (state.pollTimer && state.pollIntervalMs === desired) return;
+  if (state.pollTimer) clearInterval(state.pollTimer);
+  state.pollIntervalMs = desired;
+  state.pollTimer = setInterval(fetchAbletonState, desired);
+}
+
+function updateLiveMetersOnly() {
+  if (!state.session.osc_reachable) return;
+  state.session.tracks.forEach((t) => {
+    const lEl = qs(`#vu-${t.index}-l`);
+    const rEl = qs(`#vu-${t.index}-r`);
+    if (!lEl || !rEl) return;
+    const ml = Math.max(0, Math.min(1, Number(t.meter_left) || 0));
+    const mr = Math.max(0, Math.min(1, Number(t.meter_right) || 0));
+    lEl.style.height = `${Math.round(Math.min(1, Math.pow(ml, 0.65)) * 98)}%`;
+    rEl.style.height = `${Math.round(Math.min(1, Math.pow(mr, 0.65)) * 98)}%`;
+  });
+}
+
 function syncConnectionPill() {
   const pill = qs("#conn-pill");
-  const label = qs("#conn-label");
-  if (!pill || !label) return;
+  if (!pill) return;
   if (state.session.osc_reachable) {
+    const ver = state.session.ableton_version ? ` ${state.session.ableton_version}` : "";
     pill.className = "status-tag live";
-    pill.innerHTML = `<i class="led green"></i><span id="conn-label">ABLETON LIVE</span>`;
-  } else if (state.bridgeOnline) {
-    pill.className = "status-tag sim";
-    pill.innerHTML = `<i class="led amber"></i><span id="conn-label">SIM RIG</span>`;
+    pill.title = `Ableton Live${ver} connected 1:1 via AbletonOSC — click to test link`;
+    pill.innerHTML = `<i class="led green"></i><span id="conn-label">LIVE 1:1</span>`;
   } else {
-    pill.className = "status-tag sim";
+    pill.className = "status-tag offline";
+    pill.title = "Ableton Live Offline — click to test link or view diagnostics";
     pill.innerHTML = `<i class="led red"></i><span id="conn-label">OFFLINE</span>`;
   }
 }
@@ -302,10 +545,11 @@ function renderConsole() {
       const mon = Number(t.monitoring_state ?? 2);
       const clipsHtml = scenes
         .map((sc) => {
-          const slot = (t.clips && t.clips[sc.index]) || { index: sc.index, has_clip: false, is_playing: false, is_recording: false, name: "" };
+          const slot = (t.clips && t.clips[sc.index]) || { index: sc.index, has_clip: false, is_playing: false, is_triggered: false, is_recording: false, name: "", color: null };
           const cls = [
             "clip-slot",
             slot.has_clip ? "has-clip" : "",
+            slot.is_triggered ? "triggered" : "",
             slot.is_playing ? "playing" : "",
             slot.is_recording ? "recording" : "",
             !slot.has_clip && t.arm ? "arm-ready" : "",
@@ -313,7 +557,11 @@ function renderConsole() {
             .filter(Boolean)
             .join(" ");
           const label = slot.is_recording ? "REC" : slot.has_clip ? (slot.name || `Clip ${sc.index + 1}`) : (t.arm ? "Rec" : "—");
-          return `<button class="${cls}" data-fire-track="${t.index}" data-fire-slot="${sc.index}" title="${slot.has_clip ? "Launch clip" : (t.arm ? "Record clip" : "Empty slot")}">
+          const colorStyle = slot.has_clip && slot.color ? ` style="box-shadow: inset 3px 0 0 ${escHtml(slot.color)}"` : "";
+          const tip = slot.has_clip
+            ? "Launch clip · Alt-click / Right-click to delete clip"
+            : (t.arm ? "Record clip" : "Empty slot");
+          return `<button class="${cls}"${colorStyle} data-fire-track="${t.index}" data-fire-slot="${sc.index}" data-has-clip="${slot.has_clip ? "1" : "0"}" title="${tip}">
             <span class="clip-dot"></span>
             <span class="clip-slot-label">${escHtml(label)}</span>
           </button>`;
@@ -321,25 +569,43 @@ function renderConsole() {
         .join("");
 
       const subCls = t.sub_role === "lock" ? "bus-tag lock" : t.sub_role === "on" ? "bus-tag on" : "bus-tag";
-      const subTxt = t.sub_role === "lock" ? "SUB 0" : t.sub_role === "na" ? "MIDI" : "SUB";
+      const subTxt = t.sub_role === "lock" ? "SUB 0" : t.sub_role === "na" ? (t.kind === "group" ? "GRP" : "MIDI") : "SUB";
       const auxCls = t.aux1_role === "lock" ? "bus-tag lock" : t.aux1_role === "on" ? "bus-tag on" : "bus-tag";
-      const auxTxt = t.aux1_role === "lock" ? "AUX 0" : t.aux1_role === "na" ? "DRUM" : "AUX1";
-      const ioBadge = t.kind === "midi" ? "MIDI" : `IN ${t.input_routing_channel || t.ext_in || t.index + 1}`;
+      const auxTxt = t.aux1_role === "lock" ? "AUX 0" : t.aux1_role === "na" ? (t.role_id === "midi_drums" ? "DRUM" : "—") : "AUX1";
+      const availChans = Array.isArray(t.available_input_routing_channels) ? t.available_input_routing_channels : [];
+      const curCh = t.input_routing_channel || t.ext_in || "";
+      let ioControlHtml;
+      if (t.kind === "group") {
+        ioControlHtml = `<span class="strip-io">GRP</span>`;
+      } else if (availChans.length > 0 && state.session.osc_reachable) {
+        const opts = availChans.includes(curCh) || !curCh ? availChans : [curCh, ...availChans];
+        ioControlHtml = `<select class="strip-io-select" data-io-track="${t.index}" title="Input routing channel" aria-label="Input routing for ${escHtml(t.name)}">${opts
+          .map((ch) => `<option value="${escHtml(ch)}" ${ch === curCh ? "selected" : ""}>${escHtml(ch)}</option>`)
+          .join("")}</select>`;
+      } else {
+        const ioBadge = t.kind === "midi" ? "MIDI" : `IN ${curCh || t.index + 1}`;
+        ioControlHtml = `<span class="strip-io">${escHtml(ioBadge)}</span>`;
+      }
       const isSelected = state.selectedTrackIdx === t.index;
       const layerTag = Number(t.layer || 1) > 1 ? `<span class="strip-layer-tag">L${Number(t.layer)}</span>` : "";
+      const panVal = Math.max(-1, Math.min(1, Number(t.panning) || 0));
+      const panLeftPct = panVal < 0 ? 50 + panVal * 50 : 50;
+      const panWidthPct = Math.abs(panVal) * 50;
+      const canArm = t.can_be_armed !== false && t.kind !== "group";
 
       return `<article class="track-strip ${t.arm ? "is-armed" : ""} ${t.mute ? "is-muted" : ""} ${isSelected ? "is-selected" : ""}" data-track-idx="${t.index}">
         <header class="strip-cap" style="background:${escHtml(t.color || "#5c667a")}">
           <div class="strip-cap-top">
             <span class="strip-ch">${escHtml(t.short || `TRK ${t.index + 1}`)}${layerTag ? " " + layerTag : ""}</span>
             <div class="strip-cap-right">
-              <span class="strip-io">${escHtml(ioBadge)}</span>
+              ${ioControlHtml}
               <button class="strip-dup-btn" data-dup-track="${t.index}" title="Duplicate ${escHtml(t.name)} (Shift-click to include clips)" aria-label="Duplicate ${escHtml(t.name)}">
                 <svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="6" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M4.5 9.5h5a1 1 0 0 0 1-1v-5M6.5 4.5h-4M4.5 2.5v4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
               </button>
+              <button class="strip-del-btn" data-del-track="${t.index}" title="Delete ${escHtml(t.name)}" aria-label="Delete ${escHtml(t.name)}">&times;</button>
             </div>
           </div>
-          <div class="strip-name" data-rename-idx="${t.index}" title="Double-click to rename (layer suffix auto-selected)">${escHtml(t.name)}</div>
+          <div class="strip-name" data-rename-idx="${t.index}" title="Double-click to rename (1:1 with Ableton)">${escHtml(t.name)}</div>
         </header>
 
         <div class="clip-stack">${clipsHtml}</div>
@@ -350,9 +616,9 @@ function renderConsole() {
         </button>
 
         <div class="mon-seg" role="group" aria-label="Monitoring state for ${escHtml(t.name)}">
-          <button class="mon-btn m-in ${mon === 0 ? "active" : ""}" data-mon-track="${t.index}" data-mon-val="0">IN</button>
-          <button class="mon-btn m-auto ${mon === 1 ? "active" : ""}" data-mon-track="${t.index}" data-mon-val="1">AUTO</button>
-          <button class="mon-btn m-off ${mon === 2 ? "active" : ""}" data-mon-track="${t.index}" data-mon-val="2">OFF</button>
+          <button class="mon-btn m-in ${mon === 0 ? "active" : ""}" data-mon-track="${t.index}" data-mon-val="0"${t.kind === "group" ? " disabled" : ""}>IN</button>
+          <button class="mon-btn m-auto ${mon === 1 ? "active" : ""}" data-mon-track="${t.index}" data-mon-val="1"${t.kind === "group" ? " disabled" : ""}>AUTO</button>
+          <button class="mon-btn m-off ${mon === 2 ? "active" : ""}" data-mon-track="${t.index}" data-mon-val="2"${t.kind === "group" ? " disabled" : ""}>OFF</button>
         </div>
 
         <div class="fader-well">
@@ -370,6 +636,12 @@ function renderConsole() {
 
         <div class="db-readout" id="db-${t.index}">${escHtml(volToDbLabel(t.volume))}</div>
 
+        <div class="pan-bar" data-pan-track="${t.index}" title="Drag to pan · Double-click to center">
+          <div class="pan-center-tick"></div>
+          <div class="pan-fill" id="pf-${t.index}" style="left:${panLeftPct.toFixed(1)}%;width:${panWidthPct.toFixed(1)}%"></div>
+          <span class="pan-label" id="pl-${t.index}">${escHtml(panToLabel(panVal))}</span>
+        </div>
+
         <div class="bus-row">
           <span class="${subCls}">${subTxt}</span>
           <span class="${auxCls}">${auxTxt}</span>
@@ -378,7 +650,7 @@ function renderConsole() {
         <div class="msr-row">
           <button class="msr-btn m ${t.mute ? "active" : ""}" data-toggle-prop="mute" data-track-idx="${t.index}" title="Mute">M</button>
           <button class="msr-btn s ${t.solo ? "active" : ""}" data-toggle-prop="solo" data-track-idx="${t.index}" title="Solo">S</button>
-          <button class="msr-btn r ${t.arm ? "active" : ""}" data-toggle-prop="arm" data-track-idx="${t.index}" title="Record Arm">R</button>
+          <button class="msr-btn r ${t.arm ? "active" : ""}" data-toggle-prop="arm" data-track-idx="${t.index}" title="Record Arm"${canArm ? "" : " disabled"}>R</button>
         </div>
       </article>`;
     })
@@ -386,7 +658,7 @@ function renderConsole() {
 
   const scenesHtml = scenes
     .map(
-      (sc) => `<button class="scene-btn" data-fire-scene="${sc.index}" title="Launch Scene ${sc.index + 1}">
+      (sc) => `<button class="scene-btn" data-fire-scene="${sc.index}" title="Launch Scene ${sc.index + 1} · Double-click to rename">
         <span>${escHtml(sc.name)}</span>
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.8v8.4L10 6z" fill="currentColor"/></svg>
       </button>`
@@ -398,7 +670,9 @@ function renderConsole() {
       <strong>SCENES</strong>
       <span>SESSION MASTER</span>
     </div>
-    <div class="scene-list">${scenesHtml}</div>
+    <div class="scene-list">${scenesHtml}
+      <button class="btn-sm scene-add-btn" id="master-add-scene" type="button">+ SCENE</button>
+    </div>
     <div class="scene-meta">
       <div>48 kHz &middot; 24-bit</div>
       <div>PRE-COMP USB</div>
@@ -476,6 +750,34 @@ function bindConsoleEvents(root) {
     });
   });
 
+  // Per-strip Delete Track button
+  root.querySelectorAll("[data-del-track]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const idx = Number(btn.dataset.delTrack);
+      const track = state.session.tracks.find((t) => t.index === idx);
+      if (!track) return;
+      if (state.session.tracks.length <= 1) {
+        toast("Cannot delete the last remaining track.");
+        return;
+      }
+      if (!window.confirm(`Delete track "${track.name}"? (Undoable with Cmd+Z in Ableton.)`)) return;
+      sendTrackUpdate({ action: "delete", track_index: idx });
+      toast(`Deleted "${track.name}"`);
+    });
+  });
+
+  // Live per-strip input routing dropdown
+  root.querySelectorAll("[data-io-track]").forEach((sel) => {
+    sel.addEventListener("change", (e) => {
+      e.stopPropagation();
+      const idx = Number(sel.dataset.ioTrack);
+      sendTrackUpdate({ action: "set", track_index: idx, input_routing_channel: sel.value });
+      toast(`Track ${idx + 1} input routed to ${sel.value}`);
+    });
+    sel.addEventListener("pointerdown", (e) => e.stopPropagation());
+  });
+
   // M / S / R toggles
   root.querySelectorAll("[data-toggle-prop]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -509,14 +811,30 @@ function bindConsoleEvents(root) {
     });
   });
 
-  // Clip slot launch/record
+  // Clip slot launch/record (Alt-click or right-click deletes existing clip / stops slot)
   root.querySelectorAll("[data-fire-track]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    const deleteOrStop = (e) => {
+      e.preventDefault();
+      const tIdx = Number(btn.dataset.fireTrack);
+      const sIdx = Number(btn.dataset.fireSlot);
+      if (btn.dataset.hasClip === "1") {
+        sendTransport({ action: "delete_clip", track_index: tIdx, clip_slot: sIdx });
+        toast(`Deleted clip on Track ${tIdx + 1}, Scene ${sIdx + 1}`);
+      } else {
+        sendTransport({ action: "stop_clip", track_index: tIdx, clip_slot: sIdx });
+      }
+    };
+    btn.addEventListener("click", (e) => {
+      if (e.altKey) {
+        deleteOrStop(e);
+        return;
+      }
       const tIdx = Number(btn.dataset.fireTrack);
       const sIdx = Number(btn.dataset.fireSlot);
       sendTransport({ action: "fire_clip", track_index: tIdx, clip_slot: sIdx });
       pulseActivityBar(tIdx + sIdx, "#22b85b");
     });
+    btn.addEventListener("contextmenu", deleteOrStop);
   });
 
   // Track stop clips
@@ -526,13 +844,27 @@ function bindConsoleEvents(root) {
     });
   });
 
-  // Master scenes
+  // Master scenes (double-click to rename, + SCENE to add)
   root.querySelectorAll("[data-fire-scene]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const sIdx = Number(btn.dataset.fireScene);
       sendTransport({ action: "fire_scene", scene_index: sIdx });
       toast(`Scene ${sIdx + 1} launched`);
     });
+    btn.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const sIdx = Number(btn.dataset.fireScene);
+      const cur = (state.session.scenes[sIdx] || {}).name || `Scene ${sIdx + 1}`;
+      const next = window.prompt(`Rename Scene ${sIdx + 1}:`, cur);
+      if (next && next.trim() && next.trim() !== cur) {
+        sendTransport({ action: "rename_scene", scene_index: sIdx, name: next.trim() });
+      }
+    });
+  });
+  root.querySelector("#master-add-scene")?.addEventListener("click", () => {
+    sendTransport({ action: "create_scene" });
+    toast("Added scene");
   });
   root.querySelector("#master-stop-clips")?.addEventListener("click", () => {
     sendTransport({ action: "stop_all_clips" });
@@ -566,8 +898,8 @@ function bindConsoleEvents(root) {
         const nextName = input.value.trim();
         state.renamingTrackIdx = null;
         if (commit && nextName && nextName !== track.name) {
-          sendTrackUpdate({ action: "set", track_index: idx, name: nextName, keep_prefix: true });
-          toast(`Renamed layer on Track ${idx + 1}`);
+          sendTrackUpdate({ action: "set", track_index: idx, name: nextName, keep_prefix: false });
+          toast(`Renamed Track ${idx + 1} to "${nextName}"`);
         } else {
           renderConsole();
         }
@@ -626,6 +958,62 @@ function bindConsoleEvents(root) {
       setLocalVolume(cur - Math.sign(e.deltaY) * 0.025);
     }, { passive: false });
   });
+
+  // Horizontal bipolar pan controls (drag + double-click center)
+  root.querySelectorAll("[data-pan-track]").forEach((bar) => {
+    const idx = Number(bar.dataset.panTrack);
+    const setLocalPan = (pan) => {
+      const clamped = Math.max(-1, Math.min(1, Number(pan)));
+      const track = state.session.tracks.find((t) => t.index === idx);
+      if (track) track.panning = clamped;
+      const fill = qs(`#pf-${idx}`);
+      if (fill) {
+        fill.style.left = `${(clamped < 0 ? 50 + clamped * 50 : 50).toFixed(1)}%`;
+        fill.style.width = `${(Math.abs(clamped) * 50).toFixed(1)}%`;
+      }
+      const lbl = qs(`#pl-${idx}`);
+      if (lbl) lbl.textContent = panToLabel(clamped);
+      queuePanSend(idx, clamped);
+    };
+    const xToPan = (clientX) => {
+      const rect = bar.getBoundingClientRect();
+      return ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+    };
+    bar.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      state.panningTrackIdx = idx;
+      setLocalPan(xToPan(e.clientX));
+      const onMove = (ev) => setLocalPan(xToPan(ev.clientX));
+      const onUp = () => {
+        state.panningTrackIdx = null;
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    });
+    bar.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      setLocalPan(0);
+      toast(`Track ${idx + 1} pan centered`);
+    });
+  });
+}
+
+function queuePanSend(trackIdx, panning) {
+  const prev = state.panThrottleTimers.get(trackIdx);
+  if (prev) clearTimeout(prev);
+  state.panThrottleTimers.set(
+    trackIdx,
+    setTimeout(() => {
+      state.panThrottleTimers.delete(trackIdx);
+      fetch("/api/ableton/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set", track_index: trackIdx, panning: Number(panning.toFixed(3)) }),
+      }).catch(() => {});
+    }, 45)
+  );
 }
 
 function queueVolumeSend(trackIdx, volume) {
@@ -652,6 +1040,8 @@ function queueVolumeSend(trackIdx, volume) {
 }
 
 async function fetchAbletonState() {
+  if (state.pollInFlight) return;
+  state.pollInFlight = true;
   try {
     const res = await fetch("/api/ableton/state", { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -660,6 +1050,9 @@ async function fetchAbletonState() {
   } catch {
     state.session.osc_reachable = false;
     syncConnectionPill();
+    syncDiagBannerVisibility();
+  } finally {
+    state.pollInFlight = false;
   }
 }
 
@@ -765,6 +1158,11 @@ function syncClockTimer() {
 function startVuTimer() {
   if (state.vuTimer) clearInterval(state.vuTimer);
   state.vuTimer = setInterval(() => {
+    // When connected 1:1 to Ableton Live, drive VU meters from real stereo levels (zero fake jitter).
+    if (state.session.osc_reachable) {
+      updateLiveMetersOnly();
+      return;
+    }
     const playing = Boolean(state.session.song.is_playing);
     state.session.tracks.forEach((t) => {
       const lEl = qs(`#vu-${t.index}-l`);
@@ -1938,8 +2336,17 @@ function init() {
   qs("#btn-close-io").addEventListener("click", closeIoDrawer);
   qs("#io-backdrop").addEventListener("click", closeIoDrawer);
 
-  // Rig setup & track creation / duplication
+  // Rig setup, new session, diagnostics & track creation / duplication
+  qs("#conn-pill")?.addEventListener("click", () => {
+    switchView("session");
+    testAbletonLink();
+  });
+  qs("#btn-diag-open-ableton")?.addEventListener("click", () => openAbletonLive(false));
+  qs("#btn-diag-new-session")?.addEventListener("click", () => startNewAbletonSession(false));
+  qs("#btn-diag-install-osc")?.addEventListener("click", installOrRepairAbletonOsc);
+  qs("#btn-diag-test-osc")?.addEventListener("click", testAbletonLink);
   qs("#btn-setup-tracks").addEventListener("click", setupStudioTracks);
+  qs("#btn-new-session")?.addEventListener("click", () => startNewAbletonSession(false));
   qs("#btn-dup-track").addEventListener("click", (e) => duplicateTrack(state.selectedTrackIdx ?? 0, e.shiftKey));
   qs("#btn-add-audio").addEventListener("click", () => sendTrackUpdate({ action: "create_audio" }));
   qs("#btn-add-midi").addEventListener("click", () => sendTrackUpdate({ action: "create_midi" }));
@@ -1974,7 +2381,7 @@ function init() {
   const runSpotlight = () => {
     const q = qs("#spotlight-input").value.trim();
     if (!q) return;
-    if (/(bpm|prime|arm|disarm|duplicate|clone|add another|loop|cutoff|drum|play|stop|undo|scene|track|monitor|tap|session record|studio)/i.test(q)) {
+    if (/(ableton|open|launch|bpm|prime|arm|disarm|duplicate|clone|add another|loop|cutoff|drum|play|stop|undo|scene|track|monitor|tap|session record|studio)/i.test(q)) {
       runCommand(q);
     } else {
       switchView("manuals");
@@ -2130,12 +2537,17 @@ function init() {
     if (state.view === "patch") drawPatchCables();
   });
 
-  // Boot & start 2-way Ableton polling
+  // Boot & start 2-way Ableton polling + diagnostics
   loadData();
   probeBridgeStatus();
   fetchAbletonState();
+  fetchAbletonDiagnostics();
   startVuTimer();
-  state.pollTimer = setInterval(fetchAbletonState, 1500);
+  state.pollIntervalMs = 1500;
+  state.pollTimer = setInterval(fetchAbletonState, state.pollIntervalMs);
+  state.diagTimer = setInterval(() => {
+    if (!state.session.osc_reachable) fetchAbletonDiagnostics();
+  }, 5000);
   state.statusTimer = setInterval(probeBridgeStatus, 6000);
 }
 

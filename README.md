@@ -51,9 +51,19 @@ This clones `studio-rig-ai` to `~/studio-rig-ai`, installs **`AbletonOSC`** into
 
 ### 3. Double-Click Launch & Build Your 9 Tracks
 
-1. Double-click **`Start Studio Rig.command`** (starts `python3 -m bridge.server --host 127.0.0.1 --port 8765` and opens Chrome in chromeless app mode).
-2. Confirm the top-left badge switches to green **`ABLETON LIVE`**.
-3. Click **`BUILD / SYNC 9 ABLETON TRACKS`** to create/name/color/route all 9 Model 12 + MIDI tracks (`Ch 1 Roland Piano`, `Ch 2 Casio Keyboard`, `Ch 3 Korg minilogue`, `Ch 4 Guitar`, `Ch 5 Bass`, `Ch 6 Mic 1`, `Ch 7 Mic 2`, `Ch 9/10 FX Send`, `Trk 9 Drum Rack MIDI`) and lock `Monitor = OFF` on Ch 1–10. Save that Live Set as `StudioRig_Template.als`.
+1. Double-click **`Start Studio Rig.command`** — it auto-pulls updates, ensures `AbletonOSC` is installed, automatically launches **Ableton Live** if closed, starts `bridge.server` (`http://127.0.0.1:8765`), and opens Chrome in app mode.
+2. Confirm the top-left badge switches to green **`ABLETON 1:1 LIVE`**. If it reads **`ABLETON OFFLINE`**, use the inline diagnostics banner (`OPEN ABLETON`, `INSTALL / REPAIR ABLETONOSC`, `TEST LINK`).
+3. Click **`NEW SESSION`** to start a fresh 9-track Model 12 session (or **`APPLY MODEL 12 9-TRACK RIG`** to non-destructively align the current Live Set). Save the template as `StudioRig_Template.als`.
+
+### Troubleshooting Directly from Terminal / Antigravity on the M1 iMac
+
+```bash
+cd ~/studio-rig-ai
+.venv/bin/python -m bridge.ableton_installer --doctor       # Full Ableton + OSC + Model 12 USB probe
+.venv/bin/python -m bridge.ableton_installer --install      # Install / repair AbletonOSC
+.venv/bin/python -m bridge.ableton_installer --launch       # Open Ableton Live & wait for UDP 11000
+.venv/bin/python -m bridge.ableton_installer --new-session  # Build fresh 9-track session + 4 scenes
+```
 
 ### Manual Server Launch (Development / Dry Run)
 

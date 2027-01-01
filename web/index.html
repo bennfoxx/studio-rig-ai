@@ -12,9 +12,9 @@
     <div class="tb-left">
       <div class="brand">
         <span class="brand-mark">STUDIO RIG</span>
-        <span id="conn-pill" class="status-tag sim" title="AbletonOSC connection state">
-          <i class="led amber"></i><span id="conn-label">SIM RIG</span>
-        </span>
+        <button id="conn-pill" class="status-tag offline" type="button" title="Ableton Live 1:1 Offline — click to test link or view diagnostics">
+          <i class="led red"></i><span id="conn-label">OFFLINE</span>
+        </button>
       </div>
 
       <nav class="seg-nav" role="tablist" aria-label="Workspace views">
@@ -122,13 +122,32 @@
 
     <!-- ==================== VIEW 1: SESSION (DEFAULT CONSOLE) ==================== -->
     <section id="view-session" class="view active" role="tabpanel">
+      <!-- Ableton Live / AbletonOSC Diagnostics & Auto-Launch Banner (auto-hides when 1:1 connected) -->
+      <div id="ableton-diag-banner" class="ableton-diag hidden" role="status" aria-live="polite">
+        <div class="diag-main">
+          <div class="diag-head">
+            <span class="diag-title" id="diag-headline">Checking Ableton Live connection…</span>
+            <div class="diag-chips" id="diag-chips"></div>
+          </div>
+          <ol class="diag-steps" id="diag-steps"></ol>
+          <pre class="diag-log hidden" id="diag-log"></pre>
+        </div>
+        <div class="diag-actions">
+          <button id="btn-diag-open-ableton" class="btn-primary" type="button">OPEN ABLETON</button>
+          <button id="btn-diag-new-session" class="btn-util" type="button">NEW ABLETON SESSION</button>
+          <button id="btn-diag-install-osc" class="btn-util" type="button">INSTALL / REPAIR ABLETONOSC</button>
+          <button id="btn-diag-test-osc" class="btn-sm accent" type="button">TEST LINK</button>
+        </div>
+      </div>
+
       <!-- Action & Preset Toolbar -->
       <div class="rig-toolbar">
         <div class="rig-actions">
           <button id="btn-setup-tracks" class="btn-primary" title="Create/align all 9 Model 12 + MIDI tracks in Ableton Live and lock audio monitoring OFF">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 11.5V4.5M6.3 11.5V6.5M9.7 11.5V3.5M13 11.5V7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-            <span>BUILD / SYNC 9 ABLETON TRACKS</span>
+            <span>APPLY MODEL 12 9-TRACK RIG</span>
           </button>
+          <button id="btn-new-session" class="btn-util" title="Open Ableton Live if closed and start a fresh 9-track Model 12 session">NEW SESSION</button>
           <button id="btn-dup-track" class="btn-util" title="Duplicate selected track with consistent name &amp; routing (Cmd+D · Shift to include clips)">DUP TRACK</button>
           <button id="btn-add-audio" class="btn-util">+ AUDIO</button>
           <button id="btn-add-midi" class="btn-util">+ MIDI</button>

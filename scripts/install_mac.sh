@@ -49,21 +49,13 @@ if [[ -z "$PYTHON_BIN" ]]; then
 fi
 echo "[OK] Python: $("$PYTHON_BIN" --version) ($PYTHON_BIN)"
 
-# 2. Install or update AbletonOSC Remote Script
-mkdir -p "$REMOTE_SCRIPTS_DIR"
-if [[ -d "$ABLETON_OSC_DIR/.git" ]]; then
-  echo "[..] Updating AbletonOSC in $ABLETON_OSC_DIR"
-  git -C "$ABLETON_OSC_DIR" pull --ff-only || echo "[WARN] Could not pull AbletonOSC update (offline?)."
-elif [[ -d "$ABLETON_OSC_DIR" ]]; then
-  echo "[OK] AbletonOSC already present at $ABLETON_OSC_DIR"
+# 2. Install or repair AbletonOSC Remote Script (User Library + custom Library.cfg + app bundle)
+echo "[..] Installing / verifying AbletonOSC Remote Script..."
+if (cd "$REPO_ROOT" && "$PYTHON_BIN" -m bridge.ableton_installer --install); then
+  echo "[OK] AbletonOSC Remote Script verified."
 else
-  echo "[..] Cloning ideoforms/AbletonOSC into $ABLETON_OSC_DIR"
-  if command -v git >/dev/null 2>&1; then
-    git clone https://github.com/ideoforms/AbletonOSC.git "$ABLETON_OSC_DIR" \
-      || echo "[WARN] Offline or clone failed. Copy AbletonOSC manually to: $ABLETON_OSC_DIR"
-  else
-    echo "[WARN] git not found. Install Xcode CLT (xcode-select --install) and re-run."
-  fi
+  echo "[WARN] Could not auto-install AbletonOSC (offline?). Run later: python3 -m bridge.ableton_installer --install"
+  echo "[INFO] Expected path: $ABLETON_OSC_DIR"
 fi
 
 # 3. Create / update .venv
